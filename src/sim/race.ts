@@ -37,7 +37,7 @@ import { Raiders } from './raiders';
 import { RALLY_KIND } from './rallycars';
 import { landing } from './rejoin';
 import { Ragdoll } from './ragdoll';
-import { raced, RALLY_RIDDEN, specNow, TRIAL, weightOf } from './real';
+import { RALLY_RIDDEN, specNow, TRIAL, weakened, weightOf } from './real';
 import { RIDE } from './ride';
 import { SLIDES } from './slide';
 import { ROADS } from './roads';
@@ -288,6 +288,9 @@ const RUN_UP = 60;
 /** Nothing helps a real car to slide, and it earns boost for it. */
 const DRIFTS = { ...SLIDES.today, pays: SLIDES.dirt.pays };
 
+/** How much weaker the cars of the bots are on each level. */
+const HANDICAP: Record<Bite, number> = { easy: 0, medium: 0, hard: 0.5, carnage: 0 };
+
 /** One whole race. It has no browser code, so the same class can run on a server. */
 export class Race {
   readonly world: RAPIER.World;
@@ -313,6 +316,8 @@ export class Race {
   private readonly bots: Bots;
   /** Drives somebody with what the bots have learned, and says whether it did. */
   taught: ((r: Racer) => boolean) | null = null;
+  /** The handicap of somebody, from 0 to 1, in a race on the realistic cars. Only bots ever have one. */
+  weak = (r: Racer): number => (this.real && r.bot ? HANDICAP[this.bite] : 0);
   private order: Racer[] = [];
   private readonly style: Style;
   readonly damage = new Damage(this);
@@ -1113,10 +1118,10 @@ export class Race {
       if (r.ease && !r.ease.step(DT)) r.ease = null;
       if (r.remote) this.catchUp(r);
       else if ((r.bot || r.finishedAt !== null) && !this.taught?.(r)) (this.pilot ?? this.ambush ?? this.bots).drive(r);
-      // Everybody has the same car, whoever drives it. In the test yard the player picks how it drives.
+      // Everybody has the same car, except that bots may have a handicap. In the test yard the player picks how it drives.
       if (this.real) {
         const v = r.vehicle;
-        const real = raced(v.car ?? v.kind);
+        const real = weakened(v.car ?? v.kind, this.weak(r));
         v.racing = true;
         v.pro = v.kind !== 'bike';
         v.ride = v.pro ? null : RALLY_RIDDEN;

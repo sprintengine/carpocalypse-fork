@@ -109,6 +109,18 @@ export function raced(car: keyof typeof POWER): Real {
   if (!r) DRIVEN_NOW.set(car, (r = realOf(car, 'rally')));
   return r;
 }
+/** How much less the engine and the tyres of somebody give who has all of the handicap. The top speed stays, so nobody just flies past them on a straight. */
+const WEAK = { hp: 0.35, grip: 0.16 };
+const weaker = new Map<string, Real>();
+/** The same car with a handicap, from 0 to 1. */
+export function weakened(car: keyof typeof POWER, weak: number): Real {
+  const full = raced(car);
+  if (weak <= 0) return full;
+  const key = `${car} ${weak.toFixed(2)}`;
+  let r = weaker.get(key);
+  if (!r) weaker.set(key, (r = { ...full, hp: full.hp * (1 - WEAK.hp * weak), grip: full.grip * (1 - WEAK.grip * weak) }));
+  return r;
+}
 export const specNow = (r: Real, s: Spec): Spec => ({ ...s, vmax: r.top / 3.6, grip: (r.grip * 9.81) / 12, boost: { ...s.boost, top: Math.min(s.boost.top, BURST) } });
 
 /** The weight of the car, for everything that already asks for one. `hold` is the grip that its kind has. */

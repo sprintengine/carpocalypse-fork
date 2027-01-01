@@ -10,9 +10,8 @@ import { DT, initPhysics, Race, type Racer } from '../src/sim/race';
 import { v3 } from '../src/sim/vec';
 import { Vehicle, type VehicleKind } from '../src/sim/vehicle';
 import type { RallyCar } from '../src/sim/rallycars';
-import { heldAt, hold, limitOf, type Held } from './held';
 import { FALL, judge } from './style';
-import { act, DOES, HOLD, look, Net, SEES, waysOf } from '../src/learned/driver';
+import { act, DOES, feel, FEELS, HOLD, look, Net, SEES as LOOKS, waysOf } from '../src/learned/driver';
 
 const [seed, races, each, long] = process.argv.slice(2, 6).map(Number);
 const maps = process.argv[6].split(',') as MapId[];
@@ -25,8 +24,9 @@ const TOGETHER = 40;
 const RIVAL = 70;
 /** How often somebody practises without any add-ons, as the bots of the easier levels drive. */
 const STOCK = 0.25;
-/** `LEVELS=1` practises for all levels at once: this often somebody drives as well as they can, and otherwise they hold back by any amount. */
-const FULL = process.env.LEVELS ? 0.45 : 1;
+/** With the realistic cars it also practises for the easier levels: this often somebody has the whole car, and otherwise any handicap. */
+const FULL = process.env.REAL ? 0.6 : 1;
+const SEES = process.env.REAL ? LOOKS + FEELS : LOOKS;
 /** `GAME=hardcore` practises for that game. The vehicles have the numbers of the other games, and an accident that costs a life costs this many points. */
 const LIFE = process.env.GAME === 'hardcore' ? +(process.env.LIFE ?? 8) : 0;
 /**
@@ -48,7 +48,7 @@ const alone = new WeakSet<object>();
 Object.defineProperty(Vehicle.prototype, 'ghost', { get() { return this.faint; }, set(on) { on ||= alone.has(this); if (on !== this.faint) { this.faint = on; this.sort(); } } });
 await initPhysics();
 
-interface Pupil { race: Race; r: Racer; last: number[]; lap: number; far: number; at: number; took: number[]; /** How little they hold back, what that means, and how fast they may be now. */ level: number; held: Held | null; most: number; temper: number; sly: number; /** What they got and lost for hits since the last decision. */ joy: number; crowd: Crowd | null; /** What they wanted, for whoever holds back. */ did: Racer['controls'] | null }
+interface Pupil { race: Race; r: Racer; last: number[]; lap: number; far: number; at: number; took: number[]; /** Their handicap, from 0 to 1. */ weak: number; temper: number; sly: number; /** What they got and lost for hits since the last decision. */ joy: number; crowd: Crowd | null; }
 /** A race with traffic, and when they all last came together. */
 interface Crowd { since: number; all: Pupil[] }
 
@@ -61,14 +61,11 @@ function dress(p: Pupil): void {
   p.temper = about(who.temper);
   p.sly = about(who.sly);
   const fit: Record<string, string | undefined> = { ...fitOf(who, who.kind, CAST.indexOf(who)) };
-  p.level = rand() < FULL ? 1 : rand();
-  p.held = heldAt(p.level);
-  p.most = Infinity;
-  // The two easiest levels have stock cars.
-  const stock = rand() < (p.level < 0.5 ? 0.8 : STOCK);
+  p.weak = rand() < FULL ? 0 : rand();
+  const stock = rand() < STOCK;
   for (const slot of SLOTS) if (stock) fit[slot] = undefined;
   else if (rand() < 0.5) fit[slot] = [undefined, ...ADDONS_OF[slot]][Math.floor(rand() * (ADDONS_OF[slot].length + 1))];
-  if (RALLY) p.level = 1, p.held = null, p.temper = who.temper, p.sly = who.sly;
+  if (RALLY) p.weak = 0, p.temper = who.temper, p.sly = who.sly;
   race.equip(r.id, RALLY ? FITTED : (fit as Fit), true);
 }
 
@@ -146,11 +143,13 @@ function gather({ race, r, took }: Pupil): void {
 }
 
 const pupils: Pupil[] = [];
+const pupilOf = new Map<Racer, Pupil>();
 const all = Array.from({ length: races }, (_, k) => {
   const track = trackOf(maps[k % maps.length]);
   const race = new Race(track, Array.from({ length: each }, (_, i) => kinds[(i + k * 2 + seed) % kinds.length]), seed * 100 + k, 1e6, each, undefined, RALLY ? 'rally' : undefined, undefined, CAR && Array.from({ length: each }, () => ({ car: CAR })));
   if (RALLY) race.harm = true;
   race.time = 1;
+  race.weak = (r) => pupilOf.get(r)?.weak ?? 0;
   Object.assign(race, { calamity: null, pickups: null, pits: null });
   const crowd: Crowd | null = (k + seed) % 3 < crowded ? { since: 0, all: [] } : null;
   if (!crowd) Object.assign(race, { foes: () => false, wake: () => {} });
@@ -161,16 +160,16 @@ const all = Array.from({ length: races }, (_, k) => {
     r.vehicle.ghost = true;
     // Every step of a race says that these are race cars.
     if (LIFE) Object.defineProperty(r.vehicle, 'racing', { get: () => false, set: () => {} });
-    const p: Pupil = { race, r, last: [], lap: 0, far: 0, at: 0, took: [], level: 1, held: null, most: Infinity, temper: 0, sly: 0, joy: 0, crowd, did: null };
+    const p: Pupil = { race, r, last: [], lap: 0, far: 0, at: 0, took: [], weak: 0, temper: 0, sly: 0, joy: 0, crowd };
     crowd?.all.push(p);
     pupils.push(p);
+    pupilOf.set(r, p);
     begin(p);
   }
   if (crowd) judge(race, (r) => crowd.all[r.id], (r, points) => void (crowd.all[r.id].joy += points));
   return race;
 });
 for (const race of all) race.step();
-const of = new Map(all.map((race) => [race, pupils.filter((p) => p.race === race)]));
 
 const n = pupils.length;
 const sees = new Float32Array(n * (long + 1) * SEES);
@@ -201,8 +200,8 @@ for (;;) {
     pupils.forEach((p, i) => {
       const k = i * (long + 1) + t;
       const see = sees.subarray(k * SEES, (k + 1) * SEES);
-      if (p.held) p.most = limitOf(p.race, p.r, p.held);
-      look(p.race, p.r, p.last, see, p.temper, p.sly, p.level, p.most);
+      look(p.race, p.r, p.last, see, p.temper, p.sly);
+      if (SEES > LOOKS) feel(p.race, p.r, see);
       if (t === long) return;
       const out = net.run(see);
       const j = i * long + t;
@@ -221,7 +220,6 @@ for (;;) {
       odds[j] = odd;
       p.last = [Math.max(-1, Math.min(1, a[0])), Math.max(-1, Math.min(1, a[1])), a[2], a[3], a[4], a[5]];
       act(p.r, a);
-      p.did = p.held ? { ...p.r.controls } : null;
     });
     if (t === long) break;
     const was = pupils.map((p) => p.r.progress);
@@ -230,7 +228,6 @@ for (;;) {
     for (const race of all) {
       for (let h = 0; h < HOLD; h++) {
         race.events = [];
-        for (const p of of.get(race)!) if (p.held && p.did) { Object.assign(p.r.controls, p.did); hold(p.r, p.most, p.held); }
         race.step();
         for (const e of race.events) if (e.type === 'reset' || e.type === 'thrown') out.add(race.racers[e.id]);
         if (LIFE) for (const r of race.racers) if (r.ragdoll || r.burn > 0) { out.add(r); lost.add(r); }

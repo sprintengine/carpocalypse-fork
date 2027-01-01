@@ -161,9 +161,11 @@ for _ in range(a.rounds):
     pace = float(np.clip(pace * (0.8 if kl > 0.016 else 1.1 if kl < 0.008 else 1), 3e-5, a.rate))
     # What it sees is measured anew after the round, so that a round uses one measure throughout.
     s = see[:, :-1].reshape(-1, SEES).astype(np.float64); c, k = state['count'], len(s)
+    # Whoever drives alone sees nobody. That must not change how it measures what others do.
+    same = s.var(0) < 1e-9
     d = s.mean(0) - state['mean']; tot = c + k
-    state['var'] = (state['var'] * c + s.var(0) * k + d * d * c * k / tot) / tot
-    state['mean'] = state['mean'] + d * k / tot; state['count'] = min(tot, 5e6)
+    state['var'] = np.where(same, state['var'], (state['var'] * c + s.var(0) * k + d * d * c * k / tot) / tot)
+    state['mean'] = np.where(same, state['mean'], state['mean'] + d * k / tot); state['count'] = min(tot, 5e6)
     state['made'] += n; state['round'] += 1
     now = time.time(); state['hours'] += (now - last) / 3600
     row = {'round': state['round'], 'made': state['made'], 'hours': round(state['hours'], 4), 'pace': round(float(sums[0] / sums[1]), 2), 'falls_per_km': round(float(sums[2] / max(1, sums[0]) * 1000), 2),
