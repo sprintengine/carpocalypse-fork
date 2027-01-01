@@ -1491,9 +1491,13 @@ function jump(): void {
     set('#big', '');
   }
   if (!plunge.over || paid) return;
-  // They are done with the race now, and watch the others.
+  // In a season the mechanics come next, and nobody else is on the road.
+  if (mechanics()) return finish();
+  // They are done with the race now, and watch the others. What a convoy is worth is only known once it is decided.
+  if (race.crew) {
+    if (watch) return;
+  } else pay();
   input.release();
-  pay();
   watch = begin();
 }
 /** From the cliff to the road, where people watch somebody who still drives. */
@@ -1574,7 +1578,7 @@ function finish(): void {
 /** Whether the results come up now by themselves. */
 function due(): boolean {
   // First comes the cliff. Without word from the server about how they came over the line there is none.
-  if (plunge && !paid && race!.racers[mine].finishedAt !== null) return !plunge.on && race!.time - race!.racers[mine].finishedAt! > 4 * PACE;
+  if (plunge && !plunge.over && !paid && race!.racers[mine].finishedAt !== null) return !plunge.on && through(race!, mine, true) && race!.time - race!.racers[mine].finishedAt! > 4 * PACE;
   // Whoever watches still wants to see the last ones come down.
   if (plunge?.busy) return false;
   if (paid) {
@@ -1951,6 +1955,8 @@ function frame(now: number): void {
     pits?.tick(!!race.pits?.busy(me), race.time);
     race.events = [];
     if (!away) hud.tick(showing());
+    // Nothing stands on the picture when they come over the line, because next they fly off the cliff.
+    if (plunge && !plunge.over && race.racers[mine].finishedAt !== null) set('#big', '');
     leaders.tick(race, mine, link?.following ? link : null, input.board && current === 'race' && !away && !upright, now);
     if (!away) hunt?.tick(showing(), camera);
     // Whoever watches hears the one that they see.

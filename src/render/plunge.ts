@@ -12,6 +12,7 @@ import { boulderGeometry, rockMaterial, type Stone, withLight } from './rock';
 const LOOKS: Partial<Record<MapId, [stone: Stone, dust: string, floor?: number, light?: number]>> = {
   canyon: ['sand', '#dcae7c', -13], snowpark: ['snow', '#e8eef2'], cauldron: ['basalt', '#6b625c', undefined, 2.4], jungle: ['damp', '#a08a66'],
   stormcoast: ['wet', '#8d8a84', -5, 1.9], carnival: ['wet', '#8d8794', undefined, 2.2], runaway: ['mesa', '#d99a68'],
+  turini: ['wet', '#a9abae', undefined, 1.4], vargasen: ['snow', '#f4f8fc'], dunesea: ['sand', '#ecca94'],
 };
 const USUAL: [Stone, string] = ['sand', '#dcae7c'];
 export const dustOf = (id: MapId): string => (LOOKS[id] ?? USUAL)[1];

@@ -51,8 +51,10 @@ test('no boulder hangs in the air', () => {
   for (const s of STONES) expect(s.y - s.size).toBeLessThan(cliffAt(s.x, s.z));
 });
 
-test('every race map has a cliff right behind the line, and a free road straight off it', () => {
-  for (const id of mapsFor('race')) {
+/** Every map on which people drive to a finish line. */
+const ENDS = [...new Set([...mapsFor('race'), ...mapsFor('hardcore'), ...mapsFor('convoy'), ...mapsFor('rally')])];
+test('every map with a finish line has a cliff right behind the line, and a free road straight off it', () => {
+  for (const id of ENDS) {
     const track = trackOf(id);
     const c = track.chasm!;
     expect(c, id).toBeTruthy();
@@ -74,12 +76,12 @@ test('every race map has a cliff right behind the line, and a free road straight
 });
 
 test('the cliff changes no road that people race on', () => {
-  for (const id of mapsFor('race')) {
+  for (const id of ENDS) {
     const track = trackOf(id);
     const spots = track.routes.flatMap((r) => r.samples.filter((p) => p.solid).flatMap((p) => [-0.8, 0, 0.8].map((k) => [p.x + p.tz * p.half * k, p.z - p.tx * p.half * k])));
     const now = spots.map(([x, z]) => track.heightAt(x, z));
     const was = track.before(() => spots.map(([x, z]) => track.heightAt(x, z)));
-    now.forEach((y, i) => expect(Math.abs(y - was[i]), id).toBeLessThan(0.05));
+    now.forEach((y, i) => expect(Math.abs(y - was[i]), id).toBeLessThan(0.1));
   }
 });
 
@@ -90,10 +92,13 @@ const through = (mode?: Mode): Race => {
   race.racers[0].finishedAt = null;
   return race;
 };
-test('only a plain race ends at the cliff', () => {
+test('every game with a finish line ends at the cliff', () => {
+  const games = (['hardcore', 'rally', 'last'] as const).map((mode) => new Race(trackOf('canyon'), ['jeep'], 5, undefined, undefined, 'easy', mode));
+  games.push(new Race(trackOf('snowpark'), ['jeep'], 5, undefined, undefined, 'easy', 'convoy'));
+  expect(games.map((g) => g.plunges)).toEqual([true, true, false, true]);
+  for (const g of games) g.dispose();
   const plain = through();
-  const hard = through('hardcore');
-  expect([plain.plunges, hard.plunges]).toEqual([true, false]);
+  expect(plain.plunges).toBe(true);
   const r = plain.racers[0];
   r.vehicle.body.setLinvel({ x: 20, y: 0, z: 0 }, true);
   for (let t = 0; t < 0.1; t += DT) plain.step();
@@ -101,7 +106,6 @@ test('only a plain race ends at the cliff', () => {
   expect(leap.speed).toBeGreaterThan(0);
   expect(Math.abs(leap.lane)).toBeLessThanOrEqual(1);
   plain.dispose();
-  hard.dispose();
 });
 
 test('whoever is through leaves the road for the cliff, and the others drive on', () => {

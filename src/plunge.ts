@@ -199,7 +199,9 @@ export class Plunge {
     if (at) this.behind.at.copy(camera.position).sub(at).applyQuaternion(way);
     this.behind.turn.copy(way).multiply(camera.quaternion);
     const far = this.behind.at.length();
-    if (at && far > BEHIND.close && far < BEHIND.far) return;
+    // They may have looked back or to the side just then.
+    const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(this.behind.turn).z;
+    if (at && far > BEHIND.close && far < BEHIND.far && this.behind.at.z < -far / 2 && ahead > 0.7) return;
     this.behind.at.set(...BEHIND.at);
     this.behind.turn.setFromEuler(new THREE.Euler(-0.16, Math.PI, 0, 'YXZ'));
   }

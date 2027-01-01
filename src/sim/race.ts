@@ -579,9 +579,9 @@ export class Race {
     return this.closed || !!this.rules?.over;
   }
 
-  /** Whether the road ends at a cliff for whoever is through. */
+  /** Whether the road ends at a cliff for whoever is through. That is so in every game with a finish line. */
   get plunges(): boolean {
-    return this.mode === 'race' && !!this.track.chasm && !this.contest && !this.rules;
+    return !!this.track.chasm && !this.contest && !this.rules?.endless;
   }
 
   /** How they would go over the finish line now. */
