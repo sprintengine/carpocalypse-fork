@@ -17,7 +17,7 @@ for job in "$@"; do
     [ $left -lt 1 ] && echo "goes on with $m $who, $did of $BOTH minutes done" && exit
     if [ "$did" -lt "$ALONE" ]; then to=$ALONE; crowd=0; kinds=$who; else to=$BOTH; crowd=2; kinds=$who,$who,$who,$o; fi
     n=$(( to - did < left ? to - did : left ))
-    "$PY" neural/learn.py --sees 248 --map "$m" --kind "$kinds" --crowd $crowd --each 16 --races 3 --steps 8e7 --minutes $n --gym node_modules/.neural/gym.mjs --keep "$d" --brain "src/learned/brains/$m-$who.bin" > "/tmp/learn-$m-$who.log" 2>&1 || { tail -5 "/tmp/learn-$m-$who.log"; exit 1; }
+    "$PY" neural/learn.py --map "$m" --kind "$kinds" --crowd $crowd --each 16 --races 3 --steps 8e7 --minutes $n --gym node_modules/.neural/gym.mjs --keep "$d" --brain "src/learned/brains/$m-$who.bin" > "/tmp/learn-$m-$who.log" 2>&1 || { tail -5 "/tmp/learn-$m-$who.log"; exit 1; }
     did=$((did + n)); echo $did > "$d/minutes"
     if [ -n "$SAVE" ]; then mkdir -p "$SAVE/course-$m-$who"; cp "$d"/{state.npz,brain.json,log.jsonl,minutes} "$SAVE/course-$m-$who/"; fi
   done

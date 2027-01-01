@@ -7,6 +7,7 @@ import { trackOf, type MapId } from '../src/sim/maps';
 import { PICKUP, placesOf } from '../src/sim/pickups';
 import { rng } from '../src/sim/noise';
 import { REAL_GAMES } from '../src/sim/real';
+import type { Mode } from '../src/sim/arena';
 import { DT, initPhysics, Race, type Racer } from '../src/sim/race';
 import { v3 } from '../src/sim/vec';
 import { Vehicle, type VehicleKind } from '../src/sim/vehicle';
@@ -26,9 +27,13 @@ const RIVAL = 70;
 /** How often somebody practises without any add-ons, as the bots of the easier levels drive. */
 const STOCK = 0.25;
 /** With the realistic cars it also practises for the easier levels: this often somebody has the whole car, and otherwise any handicap. */
+// Everybody practises in a race here, in the cars that the game has for which they practise.
+if (!REAL_GAMES.has((process.env.GAME ?? 'race') as Mode)) REAL_GAMES.clear();
 const REAL = REAL_GAMES.has('race');
 const FULL = REAL ? 0.6 : 1;
 const SEES = REAL ? LOOKS + FEELS : LOOKS;
+// The learner asks this first.
+if (process.argv[2] === 'sees') { console.log(SEES); process.exit(); }
 /** `GAME=hardcore` practises for that game. The vehicles have the numbers of the other games, and an accident that costs a life costs this many points. */
 const LIFE = process.env.GAME === 'hardcore' ? +(process.env.LIFE ?? 8) : 0;
 /**

@@ -10,11 +10,12 @@ p.add_argument('--long', type=int, default=256); p.add_argument('--rounds', type
 p.add_argument('--rate', type=float, default=3e-4); p.add_argument('--gamma', type=float, default=0.993)
 p.add_argument('--minutes', type=float, default=1e9, help='stops after so many minutes'); p.add_argument('--crowd', type=int, default=0, help='how many of three races have traffic'); p.add_argument('--wide', type=int, default=192); p.add_argument('--steps', type=float, default=4e7, help='the rate falls to a tenth over so many decisions')
 p.add_argument('--live', default=os.environ.get('NEURAL_LIVE'), help='a folder where the page with the graph reads every round'); p.add_argument('--game', default='race', help='which game this is practice for. Only the graph uses it')
-p.add_argument('--sees', type=int, default=212); p.add_argument('--shy', type=float, default=0, help='how much it holds back from the buttons at first, for one that corrects another driver')
+p.add_argument('--sees', type=int, help='how many things it sees. The gym knows it'); p.add_argument('--shy', type=float, default=0, help='how much it holds back from the buttons at first, for one that corrects another driver')
 p.add_argument('--spread', type=float, default=-0.5); p.add_argument('--least', type=float, default=-1.4)
 p.add_argument('--anchor', type=float, default=0, help='what it costs to change what another driver wants, for one that corrects it'); p.add_argument('--batch', type=int, default=2048)
 p.add_argument('--brain', help='a packed net of the game, such as src/learned/brains/canyon-jeep.bin, to start from when nothing is saved in the folder'); p.add_argument('--warm', type=int, default=6, help='for so many rounds after that it only learns to tell how well it does')
 a = p.parse_args()
+if not a.sees: a.sees = int(subprocess.check_output(['node', a.gym, 'sees']))
 SEES, DOES, LAM, CLIP, EPOCHS, BATCH = a.sees, 6, 0.95, 0.2, 5, a.batch
 LEAST = a.least  # It never stops trying things out altogether.
 NAMES = a.map.split(',') + a.kind.split(',')
