@@ -26,6 +26,8 @@ export interface Real {
   peak: number;
   /** How much the car takes the gas away from wheels that spin, from 0 to 1. */
   traction: number;
+  /** How much of their hold the tyres can use to get the car away from a stand, from 0 to 1. The rest of the engine spins the wheels. */
+  launch: number;
   /** How far the front wheels turn, in radians, and how quickly, in radians a second. */
   lock: number;
   hand: number;
@@ -39,7 +41,7 @@ export interface Real {
   inertia: number;
 }
 
-const ALL = { grip: 2.4, keep: 0.8, peak: 1, traction: 0.6, lock: 0.62, hand: 3.6, counter: 0.6, calm: 1, stiff: 1, high: 0.45, inertia: 1.3, brake: 17 };
+const ALL = { grip: 2.4, keep: 0.8, peak: 1, traction: 0.6, launch: 0.3, lock: 0.62, hand: 3.6, counter: 0.6, calm: 1, stiff: 1, high: 0.45, inertia: 1.3, brake: 17 };
 /** A rider who holds the gas back less than usual, or a slide would only cost speed. */
 const RIDER = { traction: 0.4, keep: 1, grip: 3 };
 /** How they ride: the back comes out less far, and the bike does not turn tighter than its tyres let it. */
@@ -62,12 +64,12 @@ const RALLIED = { grip: 2.45, keep: 0.92, peak: 1.3, traction: 0.1, lock: 0.52, 
  * swing round. The tanker is the hardest to upset, and the slowest on a straight.
  */
 const OWN: Partial<Record<VehicleKind | RallyCar, Partial<Real>>> = {
-  jeep: { hp: 1000, front: 0.4 },
-  buggy: { hp: 700, front: 0.35, grip: 2.65, calm: 0.8, high: 0.45 },
-  truck: { hp: 2000, front: 0.45, inertia: 1.2, high: 0.6 },
+  jeep: { hp: 850, front: 0.4 },
+  buggy: { hp: 600, launch: 0.34, front: 0.35, grip: 2.65, calm: 0.8, high: 0.45 },
+  truck: { hp: 1700, launch: 0.28, front: 0.45, inertia: 1.2, high: 0.6 },
   // Its rider turns better on tyres that hold on, and this is how the player liked it best.
-  bike: { hp: 260, front: 0, grip: 3.33, keep: 1, traction: 0.38, calm: 0.9, inertia: 1.15, high: 0.47 },
-  tanker: { hp: 2500, front: 0.45, grip: 2.55, inertia: 1.3, calm: 0.8, high: 0.6 },
+  bike: { hp: 180, launch: 0.22, front: 0, grip: 3.33, keep: 1, traction: 0.38, calm: 0.9, inertia: 1.15, high: 0.47 },
+  tanker: { hp: 2100, launch: 0.27, front: 0.45, grip: 2.55, inertia: 1.3, calm: 0.8, high: 0.6 },
 };
 export type Manner = 'real' | 'rally';
 /** Different ways to set up all of them in the rally style: how many times as much of each number they get. */
@@ -102,6 +104,8 @@ export const weightOf = (r: Real, hold: number, bike = false): Weight => (bike ?
 /** The same grip as what a bike multiplies its own with. */
 export const holdOf = (r: Real, hold: number): number => (r.grip * 9.81) / (12 * hold);
 
+/** From this speed on, in m/s, the tyres put down all that they hold. */
+export const UNDERWAY = 40;
 /** First gear pulls as hard as it can up to this speed, in m/s. From there on the engine gives all that it has. */
 const FIRST = 11;
 const watts = (r: Real): number => (r.hp * 745.7) / r.kg;

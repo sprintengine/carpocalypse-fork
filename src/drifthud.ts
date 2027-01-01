@@ -41,6 +41,7 @@ const PARTS: [key: keyof Real, name: string, does: string, low: number, high: nu
   ['brake', 'Brakes', 'How hard they stop the car, as far as the tyres hold', 6, 30, ' m/s²'],
   ['front', 'Power to the front wheels', 'At 0 only the back wheels pull', 0, 1, 'share'],
   ['traction', 'Traction control', 'How much it cuts the gas when wheels spin. At 0 they spin freely', 0, 1, 'share'],
+  ['launch', 'Take-off', 'How much of the engine gets the car away from a stand. The rest spins the wheels', 0.15, 1, 'share'],
   ['grip', 'Tyre grip', 'How well the tyres hold. The surface then takes its share away', 0.6, 3.5, 'times'],
   ['keep', 'Grip while sliding', 'How much of it a sliding or spinning tyre keeps', 0.4, 1, 'share'],
   ['peak', 'Tyre give', 'How far a tyre slips before it lets go', 0.5, 2, 'times'],
@@ -53,14 +54,14 @@ const PARTS: [key: keyof Real, name: string, does: string, low: number, high: nu
   ['inertia', 'Slow to turn', 'How hard it is to swing the car round', 0.6, 2.5, 'times'],
 ];
 /** What of that a bike has. The rider does the rest. */
-const BIKED: (keyof Real)[] = ['hp', 'kg', 'top', 'traction', 'grip', 'keep', 'peak', 'stiff'];
+const BIKED: (keyof Real)[] = ['hp', 'kg', 'top', 'traction', 'launch', 'grip', 'keep', 'peak', 'stiff'];
 const KEEP = 'driftyard5';
-/** Goes up when the numbers of the bike change, so that nobody keeps the old ones. */
-const BIKE_AS = 2;
+/** Goes up when the numbers of the vehicles change, so that nobody keeps the old ones. */
+const CARS_AS = 3;
 
 /** What the player has picked. It outlasts a change of car, and this device keeps it. */
-const picked: { slide: Mode; setup: Setup; ground: string; own: Slide; cars: Record<string, Real>; open: boolean; bike: number } = {
-  slide: 'rally', setup: 'balanced', cars: {}, ground: 'mixed', own: { ...SLIDES.street }, open: !matchMedia('(pointer: coarse)').matches, bike: BIKE_AS,
+const picked: { slide: Mode; setup: Setup; ground: string; own: Slide; cars: Record<string, Real>; open: boolean; as: number } = {
+  slide: 'rally', setup: 'balanced', cars: {}, ground: 'mixed', own: { ...SLIDES.street }, open: !matchMedia('(pointer: coarse)').matches, as: CARS_AS,
 };
 try {
   const was = JSON.parse(localStorage.getItem(KEEP) ?? '{}') as Partial<typeof picked>;
@@ -68,7 +69,7 @@ try {
   if (was.setup && was.setup in SETUPS) picked.setup = was.setup;
   for (const car of Object.keys(RIDES)) for (const mode of ['real', ...(Object.keys(SETUPS) as Setup[])] as const) {
     const [kept, mine] = [was.cars?.[`${car} ${mode}`], mode === 'real' ? realOf(car as 'jeep') : realOf(car as 'jeep', 'rally', mode)];
-    if (!kept || (car === 'bike' && was.bike !== BIKE_AS)) continue;
+    if (!kept || was.as !== CARS_AS) continue;
     for (const [key, , , low, high] of PARTS) if (typeof kept[key] === 'number' && kept[key] >= low && kept[key] <= high) mine[key] = kept[key];
     picked.cars[`${car} ${mode}`] = mine;
   }

@@ -5,7 +5,7 @@ import { BOOST, DOUBLE, GOLD, isDouble } from './boosts';
 import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
 import { BITE, RALLY, type RallyCar } from './rallycars';
-import { airOf, drives, holdOf as gripOf, type Real } from './real';
+import { airOf, drives, holdOf as gripOf, type Real, UNDERWAY } from './real';
 import { bars, FREE, geared, hand, rear, RIDER, swung, type Ride, type Riding } from './ride';
 import { SLIDES, sliding, steady, tail, type Slide } from './slide';
 import { DRIVEN, PRO, roll, slipOn, type Turning } from './tyre';
@@ -848,6 +848,7 @@ export class Vehicle {
       const drive = (rim: number): number => { const f = engine(rim); return f * (f > 0 ? eased(rim) : slips(rim)); };
       const pushes = roll(dt, turning, {
         mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : this.car ? Math.min(RALLY[this.car].brake, s.grip * weight.grip * GRAVITY * gripMul * BITE) : real?.brake ?? PRO.brake) * worn.brake * s.mass, handbrake: ctl.handbrake,
+        ...(real && !fast ? { launch: [real.launch, clamp(pace / UNDERWAY, 0, 1) ** 1.5] as [number, number] } : {}),
         ...(ride ? { front: 0, rider: RIDER.front } : { front: driven.front, traction: real?.traction }),
       }, { ...slip, peak: slip.peak * weight.peak });
       turning.forEach((w, i) => (this.rims[i] = w.rim));

@@ -78,6 +78,8 @@ export interface Acting {
   rider?: number;
   /** How much of the help against spinning wheels there is, from 0 to 1. Without a number it is all there. */
   traction?: number;
+  /** How much of their hold tyres put into the gas on a car that hardly moves, from 0 to 1, and how much of that limit is over, because it goes fast. The rest spins. A slide ends it. */
+  launch?: [share: number, over: number];
 }
 
 /** How far the car slides, from 0 to 1. Only the back wheels tell, because the front ones also point elsewhere when somebody steers. */
@@ -99,6 +101,7 @@ export function roll(dt: number, wheels: Turning[], on: Acting, slip: Slip): [al
   const h = dt / PARTS;
   const heavy = on.mass * PRO.wheel;
   const slide = on.rider === undefined ? skid(wheels) : 1;
+  const least = on.launch ? lerp(on.launch[0], 1, Math.max(on.launch[1], skid(wheels))) : 1;
   const stopping = on.rider ?? PRO.front;
   const mean = (front: boolean): number => wheels.reduce((n, w) => n + (w.front === front ? w.rim / 2 : 0), 0);
   for (let part = 0; part < PARTS; part++) {
@@ -116,9 +119,10 @@ export function roll(dt: number, wheels: Turning[], on: Acting, slip: Slip): [al
         const [x, y] = [w.rim - w.along, -w.across];
         const s = Math.hypot(x, y);
         const f = s > 1e-6 ? (w.most * held(s / Math.max(slip.slow ?? 4, Math.abs(w.along), Math.abs(w.rim)), slip)) / s : 0;
-        out[i][0] += (f * x) / PARTS;
+        const along = f * x * (x > 0 && w.along > -1 && drive > 0 ? least : 1);
+        out[i][0] += along / PARTS;
         out[i][1] += (f * y) / PARTS;
-        turn -= f * x;
+        turn -= along;
       }
       const rim = w.rim + (turn / heavy) * h;
       const stop = (((on.brake * (w.front ? stopping : 1 - stopping)) / 2 + (on.handbrake && !w.front ? on.mass * 40 : 0)) / heavy) * h;
