@@ -291,7 +291,7 @@ so crashing on purpose earns nothing. Whoever is out can watch the others here a
 
 ### Rally
 
-Rally is a game of its own, with its own button on the landing page. Its stages never come up in any other game or vote, and after a rally the vote only offers more of them. It is for somebody alone: the full race on any of the seven race maps, or one of the three stages, with nobody else on the road. What people chase is a ghost, a vehicle of blue light that anybody can drive through. It is the fastest full race of a bot that
+Rally is a secret, and nothing in the game tells of it. Seven quick presses on the logo of the landing page open it, every time (`src/secret.ts`). A gamepad cannot press the logo. Rally is a game of its own: its stages never come up in any other game or vote, and after a rally the vote only offers more of them. It is for somebody alone: the full race on any of the seven race maps, or one of the three stages, with nobody else on the road. What people chase is a ghost, a vehicle of blue light that anybody can drive through. It is the fastest full race of a bot that
 practised that map alone, only for speed, and it does what that bot did, bend for bend. The big number says how many seconds they are behind the ghost, in red, or ahead of it, in green, with the clock below it.
 The screen with the roads says who the ghost is, how long it took, and the best time of this player, which only their own device remembers.
 
