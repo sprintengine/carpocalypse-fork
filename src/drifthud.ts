@@ -55,10 +55,12 @@ const PARTS: [key: keyof Real, name: string, does: string, low: number, high: nu
 /** What of that a bike has. The rider does the rest. */
 const BIKED: (keyof Real)[] = ['hp', 'kg', 'top', 'traction', 'grip', 'keep', 'peak', 'stiff'];
 const KEEP = 'driftyard5';
+/** Goes up when the numbers of the bike change, so that nobody keeps the old ones. */
+const BIKE_AS = 2;
 
 /** What the player has picked. It outlasts a change of car, and this device keeps it. */
-const picked: { slide: Mode; setup: Setup; ground: string; own: Slide; cars: Record<string, Real>; open: boolean } = {
-  slide: 'rally', setup: 'balanced', cars: {}, ground: 'mixed', own: { ...SLIDES.street }, open: !matchMedia('(pointer: coarse)').matches,
+const picked: { slide: Mode; setup: Setup; ground: string; own: Slide; cars: Record<string, Real>; open: boolean; bike: number } = {
+  slide: 'rally', setup: 'balanced', cars: {}, ground: 'mixed', own: { ...SLIDES.street }, open: !matchMedia('(pointer: coarse)').matches, bike: BIKE_AS,
 };
 try {
   const was = JSON.parse(localStorage.getItem(KEEP) ?? '{}') as Partial<typeof picked>;
@@ -66,7 +68,7 @@ try {
   if (was.setup && was.setup in SETUPS) picked.setup = was.setup;
   for (const car of Object.keys(RIDES)) for (const mode of ['real', ...(Object.keys(SETUPS) as Setup[])] as const) {
     const [kept, mine] = [was.cars?.[`${car} ${mode}`], mode === 'real' ? realOf(car as 'jeep') : realOf(car as 'jeep', 'rally', mode)];
-    if (!kept) continue;
+    if (!kept || (car === 'bike' && was.bike !== BIKE_AS)) continue;
     for (const [key, , , low, high] of PARTS) if (typeof kept[key] === 'number' && kept[key] >= low && kept[key] <= high) mine[key] = kept[key];
     picked.cars[`${car} ${mode}`] = mine;
   }

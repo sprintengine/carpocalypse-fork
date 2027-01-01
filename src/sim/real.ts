@@ -65,7 +65,8 @@ const OWN: Partial<Record<VehicleKind | RallyCar, Partial<Real>>> = {
   jeep: { hp: 1000, front: 0.4 },
   buggy: { hp: 700, front: 0.35, grip: 2.65, calm: 0.8, high: 0.45 },
   truck: { hp: 2000, front: 0.45, inertia: 1.2, high: 0.6 },
-  bike: { hp: 260, front: 0, grip: 2.9, keep: 1, traction: 0.15 },
+  // Its rider turns better on tyres that hold on, and this is how the player liked it best.
+  bike: { hp: 260, front: 0, grip: 3.33, keep: 1, traction: 0.38, calm: 0.9, inertia: 1.15, high: 0.47 },
   tanker: { hp: 2500, front: 0.45, grip: 2.55, inertia: 1.3, calm: 0.8, high: 0.6 },
 };
 export type Manner = 'real' | 'rally';
@@ -88,7 +89,8 @@ export function realOf(car: keyof typeof POWER, manner: Manner = 'real', setup: 
   const kg = (rally ? RALLY[rally] : RACING[car as 'jeep']).mass;
   if (manner === 'rally') {
     const r: Real = { ...ALL, ...RALLIED, hp, top, kg, front: clamp(front, 0.4, 0.5), ...OWN[car] };
-    for (const [key, times] of Object.entries(SETUPS[setup]) as [keyof Real, number][]) r[key] = +(r[key] * times).toFixed(2);
+    // The bike already has more grip, and comes as it is in both.
+    for (const [key, times] of Object.entries(car === 'bike' && setup === 'grippy' ? {} : SETUPS[setup]) as [keyof Real, number][]) r[key] = +(r[key] * times).toFixed(2);
     return r;
   }
   return { ...ALL, ...(front < 0.2 ? BEHIND : {}), ...(car === 'bike' ? RIDER : {}), hp, top, kg, front };
