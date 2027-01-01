@@ -66,12 +66,12 @@ const RALLIED = { grip: 2.45, keep: 0.92, peak: 1.3, traction: 0.1, lock: 0.52, 
  */
 const OWN: Partial<Record<VehicleKind | RallyCar, Partial<Real>>> = {
   // Its springs are hard and its weight sits low, or a quick left and right on tarmac would roll it over.
-  jeep: { hp: 1060, launch: 0.33, front: 0.4, grip: 2.9, stiff: 1.8, high: 0.4 },
-  buggy: { hp: 600, launch: 0.34, front: 0.35, grip: 2.65, calm: 0.8, high: 0.45 },
-  truck: { hp: 1950, launch: 0.28, front: 0.45, grip: 2.74, inertia: 1.2, high: 0.6 },
+  jeep: { hp: 1060, launch: 0.5, front: 0.4, grip: 2.9, stiff: 1.8, high: 0.4 },
+  buggy: { hp: 600, launch: 0.5, front: 0.35, grip: 2.65, calm: 0.8, high: 0.45 },
+  truck: { hp: 1950, launch: 0.42, front: 0.45, grip: 2.74, inertia: 1.2, high: 0.6 },
   // Its rider turns better on tyres that hold on, and this is how the player liked it best.
-  bike: { hp: 155, launch: 0.22, front: 0, grip: 3.15, keep: 1, traction: 0.38, calm: 0.9, inertia: 1.15, high: 0.47 },
-  tanker: { hp: 2100, launch: 0.27, front: 0.45, grip: 2.58, inertia: 1.3, calm: 0.8, high: 0.6 },
+  bike: { hp: 155, launch: 0.33, front: 0, grip: 3.15, keep: 1, traction: 0.38, calm: 0.9, inertia: 1.15, high: 0.47 },
+  tanker: { hp: 2100, launch: 0.4, front: 0.45, grip: 2.58, inertia: 1.3, calm: 0.8, high: 0.6 },
 };
 export type Manner = 'real' | 'rally';
 /** Different ways to set up all of them in the rally style: how many times as much of each number they get. */
