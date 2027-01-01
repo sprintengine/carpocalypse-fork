@@ -72,7 +72,7 @@ const groundsOf = (from: Record<Slick, Hold>): Record<Slick, Hold> => Object.fro
 const BIKED: (keyof Real)[] = ['hp', 'kg', 'top', 'traction', 'launch', 'grip', 'keep', 'peak', 'stiff'];
 const KEEP = 'driftyard9';
 /** Goes up when the numbers of the vehicles change, so that nobody keeps the old ones. */
-const CARS_AS = 4;
+const CARS_AS = 5;
 
 /** What the player has picked. It outlasts a change of car, and this device keeps it. */
 const picked: { slide: Mode; setup: Setup; ground: string; own: Slide; cars: Record<string, Real>; open: boolean; as: number; grounds: Record<Slick, Hold> } = {
