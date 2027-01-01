@@ -18,10 +18,23 @@ export const SURFACES: Record<SurfaceName, Hold> = {
 };
 /** How much there is of each surface at a place. Whatever is left of 1 is dirt. */
 export type Lies = Partial<Record<SurfaceName, number>>;
+/** It runs for every wheel in every step, so it makes as little as it can. */
 export function blend(lies: Lies): Hold {
-  const all = Object.entries(lies) as [SurfaceName, number][];
-  const rest = Math.max(0, 1 - all.reduce((n, [, w]) => n + w, 0));
   const out: Hold = { grip: 0, peak: 0, keep: 0, drag: 0, help: 0 };
-  for (const [name, w] of [...all, ['dirt', rest] as const]) for (const k of Object.keys(out) as (keyof Hold)[]) out[k] += SURFACES[name][k] * w;
+  let rest = 1;
+  for (const name in lies) {
+    const w = lies[name as SurfaceName]!;
+    if (!w) continue;
+    add(out, SURFACES[name as SurfaceName], w);
+    rest -= w;
+  }
+  if (rest > 0) add(out, SURFACES.dirt, rest);
   return out;
+}
+function add(to: Hold, h: Hold, w: number): void {
+  to.grip += h.grip * w;
+  to.peak += h.peak * w;
+  to.keep += h.keep * w;
+  to.drag += h.drag * w;
+  to.help += h.help * w;
 }
