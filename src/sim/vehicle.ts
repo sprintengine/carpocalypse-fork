@@ -668,7 +668,7 @@ export class Vehicle {
     const deck = this.track.deckAt(pos.x, pos.y, pos.z) !== null;
     const road = deck ? 1 : this.track.maskAt(pos.x, pos.z, 0);
     this.mud = deck ? 0 : this.track.maskAt(pos.x, pos.z, 1);
-    const under = this.track.tyresAt(pos.x, pos.y, pos.z);
+    const under = this.track.tyresAt(pos.x, pos.y, pos.z, !!this.real);
     const ground = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * under.grip * this.sky;
     if (this.inWater) this.douse();
     const hold = holdOf(ground, this);
@@ -799,8 +799,8 @@ export class Vehicle {
       if (pro) {
         const share = load / (perWheel * gravity);
         // A real tyre holds as well as the ground right under it, and not under the middle of the car.
-        w.spot = this.track.patchAt?.(contact.x, contact.y, contact.z) ?? null;
-        let there = real && !this.oiled ? this.track.tyresAt(contact.x, contact.y, contact.z).grip / middle : 1;
+        w.spot = this.track.patchAt?.(contact.x, contact.y, contact.z, !!real) ?? null;
+        let there = real && !this.oiled ? this.track.tyresAt(contact.x, contact.y, contact.z, true).grip / middle : 1;
         if (w.spot) there = Math.min(there, w.spot.grip / Math.max(hold, 0.01));
         const heavy = real ? (this.track.groundOn?.(contact.x, contact.y, contact.z)?.real?.drag ?? 0) * Math.min(1, pace / 10) : 0;
         const most = ((s.grip * (ride ? held : PRO.grip * weight.grip * this.slide.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? (ride ? 1 : this.slide.bite) : ride ? rear(ride, this.swing, this.pushing(ride, ctl), this.lean, weight.grip) : driven.rear * tail(this.slide, Math.abs(ctl.steer), this.gas)) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1) * there;

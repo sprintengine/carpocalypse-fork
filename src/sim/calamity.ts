@@ -55,6 +55,9 @@ const PLACES = new Map<MapData, Place[]>([
   [cauldron, [{ kind: 'ember', x: -104, z: 309 }, { kind: 'ember', x: 270, z: -246 }, { kind: 'ember', x: -207, z: -267 }]],
 ]);
 
+/** How hard somebody in a realistic car speeds up who drives on flat out, in m/s², and how much faster than the road says they take a bend. */
+export const FLAT_OUT = [4.5, 1.2] as const;
+
 /** What can hit somebody: everything that is nearer than `r` to the line from `a` to `b`. */
 export interface Body { a: V3; b: V3; r: number }
 
@@ -409,7 +412,7 @@ export class Calamity {
   private eta(r: Racer, s: number): number {
     const { track } = this.race;
     const { spec, speed } = r.vehicle;
-    const [gain, bends] = this.race.real ? [4.5, 1.2] : [3, 1.08];
+    const [gain, bends] = this.race.real ? FLAT_OUT : [3, 1.08];
     let [v, time] = [Math.max(5, speed), r.wait];
     for (let d = 0; d < 420; d += 4) {
       const on = r.route === track.main || r.s + d > r.route.s1 ? track.main : r.route;

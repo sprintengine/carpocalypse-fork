@@ -226,7 +226,7 @@ test.each(maps)('on %s it slows down a leader who drives on, without a wreck, an
     race.pickups!.call(a);
     let least = Infinity;
     let hit = false;
-    const seen = step(race, 9, () => {
+    const seen = step(race, 11, () => {
       const { strike } = race.pickups!;
       hit ||= race.events.some((e) => e.type === 'crushed');
       if (hit) least = Math.min(least, len(b.vehicle.body.linvel()));

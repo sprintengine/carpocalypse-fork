@@ -219,8 +219,6 @@ test('nobody is put back beside a narrow road, however busy it is', () => {
 });
 
 test('each ground holds and slows the tyres as the map says, also on a bridge', () => {
-  // Another race may have left it as the realistic cars feel it.
-  track.truly(false);
   const at = (name: string, d: number): { grip: number; top: number } => {
     const p = road(name).samples[Math.round(d / road(name).step)];
     return track.tyresAt(p.x, p.y + 0.9, p.z);

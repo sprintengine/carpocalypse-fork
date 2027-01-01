@@ -88,6 +88,8 @@ export interface Stage {
   topple: (i: number, vel: V3 | null) => void;
   /** Every fence and every tree stands again. */
   stand: () => void;
+  /** Shows the puddles of the bends, or hides them in a game whose cars do not feel them. */
+  puddles: (on: boolean) => void;
   /** The crowns that have just hit the ground, and how hard, from 0 to 1. Whoever shows that empties the list. */
   landed: { at: V3; much: number; snow: boolean }[];
   /** Takes one giant tree out of the jungle, so that it can fall. */
@@ -277,6 +279,9 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
       lay(i, f);
       if (vel) woods?.rustle(tree.get(i)!, 1);
     },
+    puddles: (on) => {
+      for (const m of pools) m.visible = on;
+    },
     stand: () => {
       scenery.restore();
       for (const i of felled.keys()) woods?.lay(tree.get(i)!, null);
@@ -285,7 +290,6 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
     },
     tick: (t, dt, camera) => {
       parts.around(camera.position);
-      for (const m of pools) m.visible = track.exact;
       parts.tick(t, camera);
       strips.tick(t);
       scenery.tick(t);

@@ -3,6 +3,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { MAGNET } from './addons';
 import { onWheel } from './bigwheel';
 import { buildBoosts } from './boosts';
+import { FLAT_OUT } from './calamity';
 import { fairClear } from './fair';
 import { canyon } from './maps/canyon';
 import { jungle } from './maps/jungle';
@@ -305,10 +306,11 @@ export class Pickups {
     const { spec, speed, pos } = o.vehicle;
     const here = onwards(track, o.route, o.s, 0)[0];
     const across = (pos.z - here.z) * here.tx - (pos.x - here.x) * here.tz;
+    const [gain, bends] = this.race.real ? FLAT_OUT : [3, 1.05];
     let [v, t, far] = [Math.max(12, speed), 0, 0];
     while (t < DOOM.lead) {
       const p = onwards(track, o.route, o.s, far)[0];
-      v = Math.min(Math.sqrt(v * v + 2 * 3 * 4), Math.max(v * 0.97, spec.vmax), Math.max(12, p.vmax * 1.05));
+      v = Math.min(Math.sqrt(v * v + 2 * gain * 4), Math.max(v * 0.97, spec.vmax), Math.max(12, p.vmax * bends));
       far += 4;
       t += 4 / v;
     }

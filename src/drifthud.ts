@@ -234,7 +234,6 @@ export class DriftHud extends ArenaHud {
     const { vehicle } = this.game.me;
     const { slide } = picked;
     const bike = this.riding === 'bike';
-    this.race.track.truly(true);
     vehicle.real = this.car;
     vehicle.ride = bike ? (slide === 'rally' ? RALLY_RIDDEN : RIDDEN) : null;
     // Nothing helps a real car to slide, and it still earns its boost for it.
@@ -312,7 +311,7 @@ export class DriftHud extends ArenaHud {
     const spin = Math.max(0, ...v.spinning);
     const { track } = race;
     const under = track.edgeAt(pos.x, pos.z) > 2.5 ? 'Grass' : PADS[track.groundNamed(pos.x, pos.y, pos.z) ?? 'dirt'].name;
-    const text = `${under} · grip ${track.tyresAt(pos.x, pos.y, pos.z).grip.toFixed(2)} · slide ${Math.round(slipping(v))}° · ${Math.round(pace * 3.6 * PACE)} km/h${spin > 8 ? ` · wheelspin ${Math.round(spin)} km/h` : ''}${spot ? ` · ${v.wheels.filter((w) => w.spot).length} in ${spot.spot!.name.toLowerCase()}` : ''}`;
+    const text = `${under} · grip ${track.tyresAt(pos.x, pos.y, pos.z, true).grip.toFixed(2)} · slide ${Math.round(slipping(v))}° · ${Math.round(pace * 3.6 * PACE)} km/h${spin > 8 ? ` · wheelspin ${Math.round(spin)} km/h` : ''}${spot ? ` · ${v.wheels.filter((w) => w.spot).length} in ${spot.spot!.name.toLowerCase()}` : ''}`;
     if (this.says.textContent !== text) this.says.textContent = text;
     const dt = Math.max(0, race.time - this.at);
     this.at = race.time;

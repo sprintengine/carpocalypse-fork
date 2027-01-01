@@ -703,6 +703,7 @@ function extras(): void {
   rule = null;
   // The camera only ever follows a few of them. A phone gets fewer still, which saves its battery.
   race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 12, undefined, stage.track.map.arena ? playing : 'race');
+  stage.puddles(race.real);
   // It has been going for a while already.
   race.time = -0.1;
   while (race.time < 2.5) race.step();
@@ -1204,6 +1205,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   const ghost = playing === 'rally' && !touring ? HAUNTS[stage.id] ?? null : null;
   race = new Race(stage.track, friends?.kinds ?? [kind], ghost?.seed ?? raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn, ghost);
   haunt(race, stage.id);
+  stage.puddles(race.real);
   if (friends) touring = false;
   mechanics()?.bring(race.racers[mine], { ...season.season.parts });
   // A rally is about the car, so crashes always do all that they can to it there.

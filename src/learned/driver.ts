@@ -110,7 +110,7 @@ export function look(race: Race, r: Racer, last: ArrayLike<number>, out: Float32
     put(q ? 1 : 0); put(q ? (q.lane - across) / 5 : 0);
   }
   for (const kind of KINDS) put(v.kind === kind ? 1 : 0);
-  const { grip, top } = race.track.tyresAt(pos.x, pos.y, pos.z);
+  const { grip, top } = race.track.tyresAt(pos.x, pos.y, pos.z, race.real);
   put(v.sky); put(grip); put(top); put(race.track.map.lava ? 1 : 0);
   put(v.oiled ? 1 : 0); put(v.scorched ? 1 : 0); put(v.flat ? 1 : 0); put(v.dazed ? 1 : 0);
   // Something big moves on the road: how fast it may go there, and how far aside it should be, as the bots know it.
@@ -181,8 +181,8 @@ export function feel(race: Race, r: Racer, out: Float32Array): void {
   let n = SEES;
   const put = (x: number): void => void (out[n++] = x);
   const ground = (x: number, y: number, z: number): void => {
-    const own = track.tyresAt(x, y, z).grip;
-    const spot = track.patchAt(x, y, z);
+    const own = track.tyresAt(x, y, z, true).grip;
+    const spot = track.patchAt(x, y, z, true);
     put(spot ? Math.min(own, spot.grip) : own);
     put((spot?.drag ?? track.groundOn(x, y, z)?.real?.drag ?? 0) / 4);
   };

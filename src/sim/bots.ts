@@ -237,7 +237,7 @@ export class Bots {
     // Sideways in m/s², of what the tyres can do.
     const full = spec.grip * (bike ? 1 : weight.grip) * GRAVITY * PACE.tyres;
     const now = this.aim(r, r.s);
-    const ground = (p: Sample): number => (this.race.track.map.grip?.(p.x, p.z) ?? 1) * (p.grip ?? 1);
+    const ground = (p: Sample): number => (this.race.track.map.grip?.(p.x, p.z) ?? 1) * track.gripOf(p, !!r.vehicle.real);
     const here = hold / ground(now);
     // Oil is soon off the tyres again.
     const clean = r.vehicle.oiled ? this.hunts.hold(r, true) / ground(now) : here;
