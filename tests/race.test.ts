@@ -219,7 +219,7 @@ test.each(KINDS)('a boost strip makes a %s faster, and it wears off', (kind) => 
   r.vehicle.place(v3(x, track.heightAt(x, z) + 1, z), Math.atan2(p.tx, p.tz), r.vehicle.spec.vmax);
   let top = 0;
   let boosts = 0;
-  for (let i = 0; i < 60 * 2; i++) {
+  for (let i = 0; i < 60 * 3 && !(boosts && !r.vehicle.nitro); i++) {
     r.controls.throttle = 1;
     race.step();
     top = Math.max(top, r.vehicle.speed);

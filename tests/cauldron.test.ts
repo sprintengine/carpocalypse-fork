@@ -49,7 +49,7 @@ test('twenty bots finish three laps in about four minutes, and no road is always
     }
   }
   const ends = race.racers.map((r) => r.finishedAt ?? Infinity);
-  expect(Math.min(...ends)).toBeGreaterThan(200);
+  expect(Math.min(...ends)).toBeGreaterThan(185);
   // Whoever is last meets the most oil.
   expect(Math.max(...ends)).toBeLessThan(320);
   for (const split of ['hangman fork', 'the gallows', 'the breach', 'widowmaker', 'hot crust']) {

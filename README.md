@@ -69,7 +69,14 @@ Cars drive like rally cars with good tyres. They hold the road with gas and the 
 when the wheels would only spin. Pull the handbrake as you turn in, and the back comes out. Then gas holds the slide, and steering
 against it ends it. A tyre that brakes or pulls has less left for turning, and whoever keeps the handbrake on for a whole bend
 spins round. The buggy pulls mostly with its back wheels. They are heavy, too: the body leans and dives, the nose takes a moment to
-come round, and they come down from a jump sooner. Bots drive exactly the same cars and bikes as people, in every game and on every difficulty.
+come round, and they come down from a jump sooner. Bots drive exactly the same cars and bikes as people, except that on hard they get slightly weaker ones.
+
+In a race and in a rally every vehicle is set up by things that somebody could measure on a real one: horsepower, weight, top speed, brakes, tyres and how much of the
+power goes to the front wheels (`src/sim/real.ts`, and `REAL_GAMES` there says which games have them). The engine spins the wheels when it is stronger than the grip, so they take their time to get away, and a slide is steered with the gas.
+The longer and faster a slide through a bend is, the more boost it earns, all the way through it. The tanker has 2100 horsepower and 205 km/h, the truck 1700 and 205, the jeep 850 and 215, the buggy 600 and 230, and the bike 180 and 215.
+
+Each tyre feels the ground that it is on. In the jungle, on the coast and at the carnival there are puddles and wet grass on some bends. One wheel in a puddle holds less and drags, and throws up water. Mud, sand and snow stay on
+the tyres for a while and colour them.
 
 ### Add-ons
 
@@ -302,7 +309,7 @@ A rally has cars of its own, and only a rally has them. In its garage the five v
 - The Stiletto is a wedge from the seventies with its engine behind the seats. It is light, only its back wheels pull, and its tail comes round.
 - The Basilisk is a hybrid hatchback of today. It holds the road best and brakes last.
 
-They pull about twice as hard as the jeep, hold the road about a third better, and need little more than half as long to stop, so they come into a bend much faster and out of it sooner. On ice and loose snow all of that is less. They wear no add-ons and no parts, and there is no way to bring one to another game or to a party.
+They are as quick as the cars of a race but much lighter, so they come into a bend faster and out of it sooner. On ice and loose snow all of that is less. They wear no add-ons and no parts, and there is no way to bring one to another game or to a party.
 
 There are no pickups, bombs, special moves, bounties, pit lanes or weather, and everybody keeps their boost. Crashes always do full damage and leave dents, whatever the settings say. What breaks stays broken until the finish. A blow on the nose hurts the engine and the radiator, one on
 a wheel the steering and the suspension, and one from behind the gearbox. Tyres and brakes wear down with every bend. Parts that are only a little worn work as well as new ones, so nobody is slower on a clean drive. Whoever loses a wheel or wrecks the car is back on the road after a while, but the parts stay as they are.
@@ -384,7 +391,9 @@ game does not use, from `src/sim/feel.ts`, and switches for each thing that make
 the game with `/?yard` at the end of the address. `npm run yard` builds a copy that has it into `dist-yard`. The normal
 build never opens it.
 
-On the bike the yard offers the ways to ride from `src/sim/ride.ts`. The game itself uses Drifty.
+On the bike the yard offers the ways to ride from `src/sim/ride.ts`. The game itself uses Drifty, and in a race the bike of `src/sim/real.ts`.
+
+The drift yard is a second one, only for sliding: a short track with tarmac, wet tarmac, dirt, gravel, mud, sand, snow and ice, and sliders for the numbers in `src/sim/real.ts`. It opens with `/?drift` under `npm run dev`, and never in the normal build.
 
 ### Controls
 

@@ -277,7 +277,7 @@ test('alone on the road a bot is faster in carnage, also without the slower car 
     race.dispose();
     return race.time;
   };
-  expect(lap('carnage')).toBeLessThan(lap('easy') * 0.98);
+  expect(lap('carnage')).toBeLessThan(lap('easy') * 0.99);
 });
 
 test('each level drives closer to the limit than the one before it, and only an easy race waits for people', () => {

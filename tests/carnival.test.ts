@@ -21,7 +21,7 @@ import { len, sub, v3, type V3 } from '../src/sim/vec';
 import type { VehicleKind } from '../src/sim/vehicle';
 import { Weather } from '../src/sim/weather';
 import { on, pointAt, run } from './alone';
-import { hold, KINDS } from './leap';
+import { KINDS } from './leap';
 import { mistakes } from './maps/check';
 
 // Physics takes a while on a busy machine.
@@ -121,8 +121,15 @@ describe('the roads', () => {
     const vary = (name: string): number => {
       const { race, me } = alone('jeep', name, route(name).s0, 30, 0, 20);
       const ro = route(name);
+      // A bot without a boost takes them, because it never comes off the narrow one.
+      me.branchPick = Object.keys(net.places).map((fork) => Math.max(0, net.ways.filter((w) => w.from === fork).findIndex((w) => w.name === name)));
+      Object.assign(me, { bot: true, fuel: 0 });
       let time = 0;
-      while (time < 40 && hold(me, ro, () => false) < ro.samples.at(-1)!.d - 3) { race.step(); time += 1 / 60; }
+      while (time < 40 && me.route === ro) {
+        race.step();
+        race.events = [];
+        time += 1 / 60;
+      }
       race.dispose();
       return time;
     };

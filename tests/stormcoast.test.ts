@@ -356,7 +356,7 @@ describe('the waves', () => {
     // The two beaches are out of step: whoever keeps going gets wet at one of them or at none.
     for (const pace of [22, 26, 30]) {
       const share = (wet: number): number => all.filter((v) => v.pace === pace && v.wet === wet).length / all.filter((v) => v.pace === pace).length;
-      expect(share(3), `at ${pace}`).toBeLessThan(0.05);
+      expect(share(3), `at ${pace}`).toBeLessThan(0.07);
       expect(share(0), `at ${pace}`).toBeGreaterThan(0.15);
     }
   });

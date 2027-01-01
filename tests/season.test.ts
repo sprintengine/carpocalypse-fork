@@ -61,7 +61,8 @@ describe('the car in a rally', () => {
 
   test('is slower with broken parts, and just as fast with parts that are only a little worn', () => {
     const go = (parts: Parts): number => {
-      const { race, r } = drive(0, parts);
+      // Already rolling, because away from a stand the tyres hold the car back and not the engine.
+      const { race, r } = drive(18, parts);
       for (let i = 0; i < 60 * 3; i++) {
         r.controls.throttle = 1;
         race.step();
