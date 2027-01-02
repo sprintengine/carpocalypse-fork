@@ -86,7 +86,7 @@ export const JUMPS: Jump[] = [
   { name: 'Runaway Train second step', z: -726, more: {}, gap: { d: 230, length: 8, ramp: 10, rise: 0.4, slope: 1.6, sharp: true }, path: [[0, 0], [125, 28], [170, 27], [206, 23.6], [214, 22], [230, 19], [238, 13.9], [310, 0]], from: 130, half: 6.5 },
   { name: 'Runaway Train mine', z: -754, more: {}, gap: { d: 230, length: 9, ramp: 10, rise: 0.8, slope: 1.6, sharp: true }, path: [[0, 0], [164, 0], [216, 7], [230, 7], [239, 2.5], [304, 1], [330, 0]], from: 130, half: 5.5 },
   // Killard Point: three cracks in the road on the cliff, five leaps down to a lower road, and the one over the roof of the white house.
-  { name: 'Killard cliff road', z: -782, more: {}, gap: { d: 150, length: 30, ramp: 20, rise: 3, deep: 20 } },
+  { name: 'Killard cliff road', z: -782, more: { strips: ACROSS.map((lane) => ({ d: 112, lane, top: 1.35 })) }, gap: { d: 150, length: 30, ramp: 20, rise: 3.3, deep: 30 } },
   { name: 'Killard drop', z: -810, more: {}, gap: { d: 230, length: 24, ramp: 18, rise: 2.2, deep: 9 }, path: [[0, 0], [125, 14.8], [230, 14.8], [254, 4.8], [274, 0.4], [284, 0]], from: 130 },
   { name: 'Killard roof', z: -838, more: { strips: [-3, 3].map((lane) => ({ d: 186, lane, top: 1.35 })) }, gap: { d: 230, length: 52, ramp: 22, rise: 3.6, deep: 0 }, path: [[0, 0], [125, 7], [230, 7], [280, 4], [300, 1.8], [318, 0]], from: 130 },
   // Killard Loop: over the hole with the sea in it, and from the top of the bull field down to the beach.
