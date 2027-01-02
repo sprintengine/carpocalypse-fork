@@ -10,7 +10,7 @@ import { initPhysics, Race } from '../src/sim/race';
 import { KINDS } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
-const MAPS: MapId[] = ['canyon', 'snowpark', 'cauldron', 'jungle', 'stormcoast', 'carnival', 'runaway'];
+const MAPS: MapId[] = ['canyon', 'snowpark', 'cauldron', 'jungle', 'stormcoast', 'carnival', 'runaway', 'killard', 'killardloop'];
 const fileOf = (map: string, kind: string): string => `src/learned/brains/${map}-${kind}-real.bin`;
 const netOf = (map: string, kind: string): Net => {
   const b = readFileSync(fileOf(map, kind));
