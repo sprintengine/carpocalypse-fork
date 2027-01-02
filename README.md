@@ -202,8 +202,8 @@ the vote decides. A room where nobody touches anything for two whole races waits
 ### Leaderboards
 
 The server writes down how every online race ends, and the landing page has a button for the leaderboards: the most wins, the best win rate of everybody with at least five races, and the best times on each map. People can narrow
-them down by game, map, vehicle and time. Whoever presses a name sees the page of that driver, with their wins, their places, graphs over time, and how they do on each map and with each vehicle. The bots have a list of their own,
-where a graph shows how their best times change from day to day.
+them down by game, map, vehicle and time. Whoever presses a name sees the page of that driver, with their wins, their places, graphs over time, and how they do on each map and with each vehicle. The bots are on the same boards
+with a little robot beside their name, and a graph on their page shows how their best times change from day to day.
 
 A driver is whoever types that name, so two people with the same name share a page. Nobody is on a leaderboard without a name of their own, and the names of the bots do not count. Only races and Hardcore have times, and whoever took over a bot in the middle of one gets
 a place but no time. Somebody who leaves before they are through is not written down.

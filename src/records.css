@@ -53,10 +53,11 @@
 #records .line button { display: flex; align-items: center; max-width: 100%; min-height: 40px; padding: 0; font-weight: 800; }
 #records .line > span { min-width: 0; }
 #records .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#records .bot { --head: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M11 1h2v4h6a2 2 0 0 1 2 2v3h2v6h-2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3H1v-6h2V7a2 2 0 0 1 2-2h6zM7 9v4h3V9zm7 0v4h3V9zm-6 7v2h8v-2z'/></svg>") center / contain no-repeat; flex: none; width: 1.15em; height: 1.15em; margin-left: .5em; background: rgb(255 255 255 / .6); -webkit-mask: var(--head); mask: var(--head); }
+#records .title .bot { align-self: center; width: 1.9em; height: 1.9em; margin: 0; }
 #records .me { background: rgb(255 210 31 / .17); box-shadow: inset 4px 0 0 var(--yellow); }
 #records .ranks { --cells: 2.4em minmax(0, 1.6fr) 4em 7em minmax(7em, 1fr) 4em; }
 #records .ranks.times { --cells: 2.4em minmax(0, 1.6fr) minmax(0, 1fr) 5em 5em 6em; }
-#records .ranks.times.bots { --cells: 2.4em minmax(0, 1.6fr) 5em 5em 6em; }
 #records .ranks :is(.head, .line) > :last-child { text-align: right; }
 #records .ranks .line > :last-child { font-size: 1.15em; }
 #records .top1 > :first-child, #records .top2 > :first-child, #records .top3 > :first-child { display: grid; place-items: center; width: 1.8em; height: 1.8em; border-radius: 50%; font-weight: 800; color: var(--dark); background: var(--medal); }
@@ -119,8 +120,8 @@
   #records :is(.head, .line) { gap: 0 .6em; padding: 0 .7em; }
   #records .ranks { --cells: 1.9em minmax(0, 1fr) 3.2em 5.6em 2.8em; }
   #records .ranks:not(.times) :is(.head, .line) > :nth-child(4) { display: none; }
-  #records .ranks.times, #records .ranks.times.bots { --cells: 1.9em minmax(0, 1fr) 4em 4.6em; }
-  #records .ranks.times:not(.bots) :is(.head, .line) > :is(:nth-child(3), :nth-child(4)), #records .ranks.times.bots :is(.head, .line) > :nth-child(3) { display: none; }
+  #records .ranks.times { --cells: 1.9em minmax(0, 1fr) 4em 4.6em; }
+  #records .ranks.times :is(.head, .line) > :is(:nth-child(3), :nth-child(4)) { display: none; }
   #records .by { --cells: minmax(0, 1fr) 2.6em 5.4em 3em; }
   #records .by.maps { --cells: minmax(0, 1fr) 2.6em 3em 4.4em; }
   #records .by.maps :is(.head, .line) > :nth-child(4) { display: none; }

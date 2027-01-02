@@ -48,27 +48,31 @@ export class Scores {
     return { name: String(rows[0]?.name ?? name), lines: rows.map(({ name: _, ...line }) => line as unknown as Line) };
   }
 
-  private board({ bots, order, mode, map, kind, days }: Query, now: number): Rank[] {
-    const where: string[] = [];
-    const values: Value[] = [];
-    const only = (sql: string, value: Value): void => {
-      where.push(sql);
-      values.push(value);
-    };
-    if (mode) only('mode = ?', mode);
-    if (map) only('map = ?', map);
-    if (kind && !bots) only('kind = ?', kind);
-    // The day of a bot counts from its beginning.
-    if (days) only('at >= ?', now - days * DAY - (bots ? now % DAY : 0));
+  private board({ order, mode, map, kind, days }: Query, now: number): Rank[] {
     const timed = order === 'time';
     // Times on two maps have nothing to do with each other.
     if (timed && !(mode && map)) return [];
-    if (timed) where.push('time IS NOT NULL');
-    const [table, n, wins, who] = bots ? ['bots', 'sum(n)', 'sum(wins)', 'name'] : ['races', 'count(*)', 'sum(won)', 'who'];
-    // With one `min` or `max` in a question, SQLite takes the other columns from the row where it found that: the fastest race, or the newest one with the name as they spell it now.
-    const sql = `SELECT name, ${bots ? "''" : 'kind'} AS kind, ${timed ? 'at, min(time) AS time' : 'max(at) AS at, NULL AS time'}, ${n} AS n, sum(place) AS place, ${wins} AS wins
-      FROM ${table} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} GROUP BY ${who} ${order === 'rate' ? `HAVING ${n} >= ${ENOUGH}` : ''}
-      ORDER BY ${timed ? 'min(time), at' : order === 'rate' ? `1.0 * ${wins} / ${n} DESC, ${n} DESC` : `${wins} DESC, ${n}, sum(place)`} LIMIT ${LONGEST}`;
-    return this.run(sql, ...values) as unknown as Rank[];
+    const values: Value[] = [];
+    const half = (bots: boolean): string => {
+      const where: string[] = [];
+      const only = (sql: string, value: Value): void => {
+        where.push(sql);
+        values.push(value);
+      };
+      if (mode) only('mode = ?', mode);
+      if (map) only('map = ?', map);
+      if (kind) only('kind = ?', kind);
+      // The day of a bot counts from its beginning.
+      if (days) only('at >= ?', now - days * DAY - (bots ? now % DAY : 0));
+      if (timed) where.push('time IS NOT NULL');
+      const [table, n, wins, who] = bots ? ['bots', 'sum(n)', 'sum(wins)', 'name'] : ['races', 'count(*)', 'sum(won)', 'who'];
+      // With one `min` or `max` in a question, SQLite takes the other columns from the row where it found that: the fastest race, or the newest one with the name as they spell it now.
+      return `SELECT name, ${Number(bots)} AS bot, ${bots ? "''" : 'kind'} AS kind, ${timed ? 'at, min(time) AS time' : 'max(at) AS at, NULL AS time'}, ${n} AS n, sum(place) AS place, ${wins} AS wins
+        FROM ${table} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} GROUP BY ${who} ${order === 'rate' ? `HAVING ${n} >= ${ENOUGH}` : ''}`;
+    };
+    // Nobody knows what a bot drove, so with a vehicle there are only people.
+    const all = kind ? half(false) : `${half(false)} UNION ALL ${half(true)}`;
+    const by = { time: 'time, at', rate: '1.0 * wins / n DESC, n DESC', wins: 'wins DESC, n, place' }[order];
+    return this.run(`SELECT * FROM (${all}) ORDER BY ${by} LIMIT ${LONGEST}`, ...values) as unknown as Rank[];
   }
 }

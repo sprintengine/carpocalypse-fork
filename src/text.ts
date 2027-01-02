@@ -528,7 +528,8 @@ export const TEXT = {
 
   /** The leaderboards, and the page of everybody with their races. */
   records: {
-    tabs: { people: 'Drivers', bots: 'Bots', own: 'You' },
+    tabs: { all: 'Everyone', own: 'You' },
+    bot: 'Bot',
     search: 'Hunt down a name',
     orders: { wins: 'Most wins', rate: 'Best win rate', time: 'Best times' },
     // The lists to narrow it down

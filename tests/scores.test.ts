@@ -56,8 +56,15 @@ test('a bot has one line a day on each map, with its best time', () => {
   save(bot(1, 95));
   save(bot(3, null));
   expect(lines('name=Turbo Tina&bots=1').lines.map((l) => [l.at, l.n, l.place, l.wins, l.time])).toEqual([[NOW - (NOW % DAY), 3, 6, 1, 95], [NOW - (NOW % DAY) - DAY, 1, 1, 1, null]]);
-  expect(ranks('bots=1&order=wins')).toMatchObject([{ name: 'Turbo Tina', n: 4, wins: 2 }]);
-  expect(ranks('order=wins')).toEqual([]);
+  expect(ranks('order=wins')).toMatchObject([{ name: 'Turbo Tina', bot: 1, n: 4, wins: 2 }]);
+});
+
+test('people and bots share one leaderboard, but a bot has no vehicle to ask for', () => {
+  const { save, ranks } = open();
+  for (let i = 0; i < 5; i++) save(race(score('Turbo Tina', i < 3 ? 1 : 2, 95, { bot: true, kind: '' }), score('Max', i < 3 ? 2 : 1, i < 3 ? 96 : 94), score('Ann', 3, 99)));
+  for (const q of ['order=wins', 'order=wins&days=7&mode=race&map=canyon', 'order=rate']) expect(ranks(q).map((r) => [r.name, r.bot]), q).toEqual([['Turbo Tina', 1], ['Max', 0], ['Ann', 0]]);
+  expect(ranks('order=time&mode=race&map=canyon').map((r) => [r.name, r.time])).toEqual([['Max', 94], ['Turbo Tina', 95], ['Ann', 99]]);
+  expect(ranks('order=wins&kind=jeep').map((r) => r.name)).toEqual(['Max', 'Ann']);
 });
 
 test('whatever somebody asks for does no harm, and the same question has one address', () => {

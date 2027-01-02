@@ -5,13 +5,14 @@ import { Graph, ticksOf, type Plot } from './graph';
 import { addressOf, ENOUGH, ORDERS, sameAs, SPANS, TIMED, type Line, type Order, type Rank } from './net/score';
 import { isNamed } from './net/tally';
 import { curve, favourite, groups, LAST, METRICS, only, ownRaces, sum, type Filter, type Metric, type Sum } from './records';
+import { CAST } from './sim/cast';
 import { isRallyCar } from './sim/rallycars';
 import { MAP_IDS, MAPS, mapsFor, MODES, type MapId, type Mode } from './sim/maps';
 import { KINDS, type VehicleKind } from './sim/vehicle';
 import { TEXT } from './text';
 
 const { records: SAYS, race: { ending } } = TEXT;
-const TABS = ['people', 'bots', 'own'] as const;
+const TABS = ['all', 'own'] as const;
 type Tab = (typeof TABS)[number];
 /** How long an answer of the server is good for, in milliseconds. */
 const GOOD = 30_000;
@@ -51,6 +52,19 @@ function share(part: number): HTMLElement {
   e.style.setProperty('--part', percent(part));
   return e;
 }
+/** The sign beside the name of a bot. */
+const sign = (): HTMLElement => {
+  const e = piece('i', '');
+  e.className = 'bot';
+  e.role = 'img';
+  e.ariaLabel = e.title = SAYS.bot;
+  return e;
+};
+const named = (r: Rank): Node => {
+  const e = document.createDocumentFragment();
+  e.append(Object.assign(piece('span', r.name), { className: 'who' }), ...(r.bot ? [sign()] : []));
+  return e;
+};
 const thumb = (map: string): HTMLElement => {
   const e = piece('i', '');
   e.className = 'thumb';
@@ -75,7 +89,7 @@ function table(className: string, heads: string[], rows: { cells: (Node | string
     line.role = 'row';
     if (press) {
       // The name is the button, and the whole line counts as part of it.
-      const name = inside.find((c) => c.classList.contains('name')) ?? inside[className === 'ranks' ? 1 : 0];
+      const name = inside[className.startsWith('ranks') ? 1 : 0];
       const b = button('', press);
       b.append(...name.childNodes);
       name.append(b);
@@ -88,7 +102,7 @@ function table(className: string, heads: string[], rows: { cells: (Node | string
 }
 
 export class RecordsScreen {
-  private tab: Tab = 'people';
+  private tab: Tab = 'all';
   /** Whose page is open, from the leaderboards. */
   private who: { name: string; bots: boolean } | null = null;
   private order: Order = 'wins';
@@ -125,7 +139,9 @@ export class RecordsScreen {
     this.search.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = input.value.trim();
-      if (name) this.visit(name, false);
+      // Nobody else can have the name of a bot.
+      const bot = CAST.find((c) => sameAs(c.name) === sameAs(name));
+      if (name) this.visit(bot?.name ?? name, !!bot);
       input.value = '';
       input.blur();
     });
@@ -184,7 +200,6 @@ export class RecordsScreen {
       if (!TIMED.includes(f.mode)) f.mode = 'race';
       if (!this.maps().includes(f.map)) f.map = this.maps()[0];
     } else if (f.map && !this.maps().includes(f.map)) f.map = '';
-    if (this.tab === 'bots') f.kind = '';
   }
   private maps(): string[] {
     return this.filter.mode ? mapsFor(this.filter.mode as Mode) : MAP_IDS;
@@ -211,11 +226,11 @@ export class RecordsScreen {
   private async write(): Promise<void> {
     const ask = ++this.asked;
     const { who, tab, order, filter } = this;
-    for (const b of this.tabs.children) b.ariaSelected = String((b as HTMLElement).dataset.tab === (who ? (who.bots ? 'bots' : 'people') : tab));
+    for (const b of this.tabs.children) b.ariaSelected = String((b as HTMLElement).dataset.tab === (who ? 'all' : tab));
     if (tab === 'own' && !who) return this.page(this.nameOf() || TEXT.you, ownRaces(), 'own');
     this.body.classList.add('waits');
     try {
-      const query = { name: who?.name ?? '', bots: who ? who.bots : tab === 'bots', order, ...filter };
+      const query = { name: who?.name ?? '', bots: !!who?.bots, order, ...filter };
       if (who) {
         const { name, lines } = await this.ask<{ name: string; lines: Line[] }>(addressOf(query));
         if (ask === this.asked) this.page(name, lines, who.bots ? 'bots' : 'people');
@@ -292,28 +307,27 @@ export class RecordsScreen {
       b.ariaPressed = String(o === this.order);
       return b;
     }));
-    this.bar.replaceChildren(orders, ...this.drops(time ? MODES.filter((m) => TIMED.includes(m)) : [...MODES], this.maps(), this.tab === 'bots' ? [] : [...KINDS], time));
+    this.bar.replaceChildren(orders, ...this.drops(time ? MODES.filter((m) => TIMED.includes(m)) : [...MODES], this.maps(), [...KINDS], time));
   }
 
   private board(ranks: Rank[]): void {
-    const bots = this.tab === 'bots';
     const me = this.nameOf();
-    const hint = bots || isNamed(me) ? [] : [box('hint', piece('p', me ? SAYS.taken : SAYS.nameless), button(SAYS.nameIt, this.rename, 'plate'))];
+    const hint = isNamed(me) ? [] : [box('hint', piece('p', me ? SAYS.taken : SAYS.nameless), button(SAYS.nameIt, this.rename, 'plate'))];
     if (!ranks.length) return this.fill(...hint, this.empty(this.order === 'rate' ? SAYS.few(ENOUGH) : SAYS.nobody));
     const time = this.order === 'time';
-    const heads = time ? ['', SAYS.driver, ...(bots ? [] : [SAYS.vehicle]), SAYS.day, SAYS.gap, SAYS.time] : ['', SAYS.driver, SAYS.races, SAYS.average, SAYS.rate, SAYS.wins];
-    this.fill(...hint, table(`ranks${time ? ' times' : ''}${bots ? ' bots' : ''}`, heads, ranks.map((r, i) => ({
-      className: `${i < 3 ? `top top${i + 1}` : ''}${!bots && me && sameAs(r.name) === sameAs(me) ? ' me' : ''}`,
-      press: () => this.visit(r.name, bots),
-      cells: [String(i + 1), Object.assign(piece('span', r.name), { className: 'who' }), ...(time
-        ? [...(bots ? [] : [kindOf(r.kind)]), dayOf(r.at, bots), i ? SAYS.behind((r.time! - ranks[0].time!).toFixed(2)) : '', piece('b', lap(r.time!))]
+    const heads = time ? ['', SAYS.driver, SAYS.vehicle, SAYS.day, SAYS.gap, SAYS.time] : ['', SAYS.driver, SAYS.races, SAYS.average, SAYS.rate, SAYS.wins];
+    this.fill(...hint, table(`ranks${time ? ' times' : ''}`, heads, ranks.map((r, i) => ({
+      className: `${i < 3 ? `top top${i + 1}` : ''}${!r.bot && me && sameAs(r.name) === sameAs(me) ? ' me' : ''}`,
+      press: () => this.visit(r.name, !!r.bot),
+      cells: [String(i + 1), named(r), ...(time
+        ? [r.bot ? '' : kindOf(r.kind), dayOf(r.at, !!r.bot), i ? SAYS.behind((r.time! - ranks[0].time!).toFixed(2)) : '', piece('b', lap(r.time!))]
         : [String(r.n), tenth(r.place / r.n), share(r.wins / r.n), piece('b', String(r.wins))])],
     }))));
   }
 
   // The page of somebody
 
-  private page(name: string, all: Line[], whose: Tab): void {
+  private page(name: string, all: Line[], whose: 'people' | 'bots' | 'own'): void {
     const { filter: f } = this;
     const bots = whose === 'bots';
     const there = (of: (l: Line) => string, other: (keyof Filter)[]): string[] => [...new Set(only(all, { ...f, ...Object.fromEntries(other.map((k) => [k, k === 'days' ? 0 : ''])) }, Infinity).map(of))].filter(Boolean);
@@ -321,7 +335,7 @@ export class RecordsScreen {
     this.bar.replaceChildren(...this.drops(there((l) => l.mode, ['days', 'mode', 'map', 'kind']), there((l) => l.map, ['days', 'map', 'kind']), bots ? [] : there((l) => l.kind, ['days', 'kind', 'mode', 'map'])));
     // The day of a bot counts from its beginning.
     const lines = only(all, f, Date.now() - (bots ? Date.now() % 86_400_000 : 0));
-    const title = box('title', piece('h3', name), piece('p', whose === 'own' ? SAYS.onlyHere : all.length ? SAYS.lastSeen(dayOf(all[0].at, bots)) : ''));
+    const title = box('title', piece('h3', name), ...(bots ? [sign()] : []), piece('p', whose === 'own' ? SAYS.onlyHere : all.length ? SAYS.lastSeen(dayOf(all[0].at, bots)) : ''));
     if (!lines.length) return this.fill(title, this.empty(all.length ? SAYS.nothing : whose === 'own' ? SAYS.noRaces : SAYS.unknown));
     const s = sum(lines);
     const tile = (label: string, value: string): HTMLElement => box('tile', piece('small', label), piece('b', value));
