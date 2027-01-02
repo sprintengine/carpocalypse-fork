@@ -8,6 +8,7 @@ import { dunesea } from './dunesea';
 import { ember } from './ember';
 import { frost } from './frost';
 import { gulch } from './gulch';
+import { harbour } from './harbour';
 import { jungle } from './jungle';
 import { killard } from './killard';
 import { runaway } from './runaway';
@@ -34,6 +35,7 @@ export const MAPS = {
   frost,
   gulch,
   dunes,
+  harbour,
   scrapyard,
   turini,
   vargasen,

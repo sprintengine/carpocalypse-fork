@@ -36,6 +36,7 @@ export const RACES = {
   frost: ['glitch-avalanche', 'frantic-descent', 'neon-dystopia', 'neon-inferno'],
   gulch: ['chugging-syncopated-riffs', 'dusty-recklessness', 'pressurized-frame', 'neon-dystopia', 'neon-inferno'],
   dunes: ['dusty-recklessness', 'chugging-syncopated-riffs', 'neon-dystopia', 'neon-inferno'],
+  harbour: ['digital-necrosis', 'glitch-avalanche-2', 'pressurized-frame', 'neon-dystopia', 'neon-inferno'],
   scrapyard: ['pressurized-frame', 'digital-necrosis', 'chugging-syncopated-riffs', 'neon-dystopia', 'neon-inferno'],
   ember: ['digital-necrosis', 'pressurized-frame', 'neon-dystopia', 'neon-inferno'],
   killard: ['chugging-syncopated-riffs', 'dusty-recklessness', 'neon-dystopia', 'pressurized-frame', 'neon-inferno'],

@@ -1,4 +1,5 @@
 import type { Arena, Block, Kind } from './arena';
+import { BOX, shut, slotsOf, waysAt, type Slot } from './cranes';
 import { clamp } from './noise';
 import { buildCliffs, underCliff } from './cliffs';
 import type { Track } from './track';
@@ -10,8 +11,8 @@ const KINDS: Kind[] = ['open', 'lava', 'wall', 'bridge', 'cave', 'flood', 'gap',
 const ACROSS: Kind[] = ['bridge', 'cave', 'flood', 'gap'];
 /** How wide a shore can be, in metres. */
 const SHORE = 12.5;
-/** How many fields for places other than the bases are kept. Each takes about 130 kB. */
-const KEPT = 140;
+/** How many fields for places other than the bases are kept, and how many where the ways change, because then there are several times as many. Each takes about 130 kB. */
+const KEPT = { usual: 140, changing: 40 };
 /** The places that fields lead to are this far apart. */
 const NEAR = 10;
 
@@ -226,7 +227,7 @@ export class Nav {
     // The ones that nobody has asked for in a long time go first.
     this.kept.delete(key);
     this.kept.set(key, way);
-    if (this.kept.size > KEPT) this.kept.delete(this.kept.keys().next().value!);
+    if (this.kept.size > (this.arena.cranes ? KEPT.changing : KEPT.usual)) this.kept.delete(this.kept.keys().next().value!);
     return way;
   }
 
@@ -330,10 +331,37 @@ export class Nav {
   }
 }
 
-const cache = new WeakMap<Arena, Nav>();
-export function navOf(track: Track): Nav {
-  const arena = track.map.arena!;
-  let nav = cache.get(arena);
-  if (!nav) cache.set(arena, (nav = new Nav(track, arena)));
-  return nav;
+/** The same arena with a container in each of these places. */
+function closed(arena: Arena, slots: Slot[]): Arena {
+  const blocks = slots.map((s): Block => ({ x: s.x, z: s.z, y: 0, yaw: s.turned ? Math.PI / 2 : 0, size: [BOX.long, BOX.high, BOX.wide], look: 'box' }));
+  return { ...arena, kind: (x, z) => (blocks.some((b) => inside(b, x, z)) ? 'wall' : arena.kind(x, z)) };
 }
+
+/** All the ways over an arena. Where cranes move containers, they change with the time. */
+export class Ways {
+  /** One for each number that `waysAt` gives, or a single one. */
+  readonly list: readonly Nav[];
+  /** With every place closed that is ever closed. Whatever is open here is always open. */
+  readonly sure: Nav;
+
+  constructor(track: Track, private readonly arena: Arena) {
+    const { cranes } = arena;
+    this.sure = new Nav(track, cranes ? closed(arena, slotsOf(cranes)) : arena);
+    this.list = cranes ? Array.from({ length: cranes.steps * 2 }, (_, i) => new Nav(track, closed(arena, shut(cranes, i)))) : [this.sure];
+  }
+
+  at(time: number): Nav {
+    const { cranes } = this.arena;
+    return cranes ? this.list[waysAt(cranes, time)] : this.sure;
+  }
+}
+
+const cache = new WeakMap<Arena, Ways>();
+export function waysOf(track: Track): Ways {
+  const arena = track.map.arena!;
+  let ways = cache.get(arena);
+  if (!ways) cache.set(arena, (ways = new Ways(track, arena)));
+  return ways;
+}
+/** The ways that are always there. */
+export const navOf = (track: Track): Nav => waysOf(track).sure;

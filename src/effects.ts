@@ -1,3 +1,4 @@
+import { isWet } from './sim/arena';
 import * as THREE from 'three';
 import type { Sound } from './audio';
 import type { Chase } from './chase';
@@ -136,7 +137,7 @@ export class Effects {
 
   /** How loud something is from here, from 0 to 1. */
   private heard(e: RaceEvent, { actors, demo }: Playing): number {
-    if (demo || e.type === 'reset' || e.type === 'fence' || e.type === 'flag' || e.type === 'round') return 0;
+    if (demo || e.type === 'reset' || e.type === 'fence' || e.type === 'crane' || e.type === 'flag' || e.type === 'round') return 0;
     const d = actors.list[e.id].model.root.position.distanceTo(this.camera.position);
     // Things sound much quieter further away.
     return Math.max(0, 1 - d / 70) ** 2;
@@ -212,7 +213,7 @@ export class Effects {
   /** How near the camera is to lava, from 0 far away to 1 right above it. It looks around itself a few times a second. */
   lavaNear(dt: number, track: Track): number {
     const { camera } = this;
-    if (track.map.arena?.look === 'ice') return 0;
+    if (isWet(track.map.arena)) return 0;
     if (!track.map.lava || (this.lavaIn -= dt) > 0) return track.map.lava ? this.lavaHeard : 0;
     this.lavaIn = 0.15;
     let least = Infinity;
@@ -484,13 +485,28 @@ export class Effects {
     if (e.type !== 'hop') this.chase.jolt({ train: 1, brush: 0.4, coal: 0.2 }[e.type]);
   }
 
+  /** A crane is about to lift a container, lifts it, or has set it down. */
+  private craned(e: Extract<RaceEvent, { type: 'crane' }>, { stage: { fx }, demo }: Playing): void {
+    const d = this.camera.position.distanceTo(e.at as THREE.Vector3);
+    const near = demo ? 0 : Math.max(0, 1 - d / 150) ** 2;
+    if (e.what === 'warns') this.sound.siren(near);
+    else if (e.what === 'lifts') this.sound.hoist(near);
+    else {
+      this.sound.setDown(near);
+      const few = this.phone || this.lean ? 0.5 : 1;
+      if (d < 160) fx.burst(e.at, 26 * few, 9, 1.4, { colour: '#a9ad95', size: 1.9, life: 1.2, alpha: 0.5, grow: 2.6 });
+      if (!demo && d < 70) this.chase.jolt(0.6 * (1 - d / 70));
+    }
+  }
+
   /** Shows and plays something that happened in the race. */
   handle(e: RaceEvent, on: Playing): void {
     const { stage, race, actors, demo } = on;
     // Whoever watches the rest does not drive any more, so what happens to their vehicle is only one more thing on the road.
     const mine = on.after ? -1 : on.mine;
-    // What lies in the crevasses of an arena in the snow is water.
-    if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return this.handle({ ...e, type: 'splash' }, on);
+    // What lies in the crevasses of an arena in the snow is water, and so is the sea of a harbour.
+    if (e.type === 'lava' && isWet(stage.track.map.arena)) return this.handle({ ...e, type: 'splash' }, on);
+    if (e.type === 'crane') return this.craned(e, on);
     if (e.type === 'flag') return this.flagged(e, on);
     if (e.type === 'pit') {
       if (!demo && e.id === mine) this.sound.fit(true);
@@ -595,6 +611,11 @@ export class Effects {
       if (me) {
         this.sound.go();
       }
+    } else if (e.type === 'boxed') {
+      // A container has come down on somebody.
+      this.sound.hit(this.heard(e, on));
+      fx.burst(e.at, this.lean ? 16 : 34, 11, 7, { kind: 'glow', colour: '#ffc04a', size: 0.36, life: 0.8, alpha: 1, gravity: 12, grow: -0.3 });
+      if (me) this.chase.jolt(1);
     } else if (e.type === 'thrown') {
       this.sound.yell(this.heard(e, on));
       this.fallen.add(e.id);
@@ -1010,7 +1031,7 @@ export class Effects {
         // Lumps of coal fly from the tyres, and black dust hangs behind them.
         for (let i = 0; i < 2; i++) fx.emit(p, v3(back.x + (Math.random() - 0.5) * 6, 2.8 + speed * 0.13 * Math.random(), back.z + (Math.random() - 0.5) * 6), { kind: 'drop', colour: i ? '#17151a' : '#3a363d', size: 0.12 + Math.random() * 0.16, life: 0.9, alpha: 1, gravity: 12, spread: 1.6, grow: 0, sun });
         fx.emit(p, back, { colour: '#39343a', size: 1 + v.sliding * 0.5, life: 1, alpha: 0.4, grow: 2.6, sun });
-      } else if (track.map.look === 'coast') {
+      } else if (track.map.look === 'coast' || track.map.arena?.look === 'harbour') {
         // Everything is wet, so the wheels throw up mist and drops instead of dust.
         fx.emit(p, back, { colour: '#c3d0d3', size: 0.8 + v.sliding * 0.6, life: 0.7, alpha: 0.24, grow: 2.4, sun });
         if (Math.random() < 0.6) fx.emit(p, v3(back.x, 2.2 + speed * 0.08, back.z), { kind: 'drop', colour: '#dbe7ea', size: 0.09, life: 0.6, alpha: 0.8, gravity: 12, spread: 1.4, grow: 0, sun });
