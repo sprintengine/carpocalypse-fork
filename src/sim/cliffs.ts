@@ -58,7 +58,7 @@ const made = new WeakMap<Track, Cliff[]>();
 export function buildCliffs(track: Track): Cliff[] {
   let list = made.get(track);
   // It takes a while, and a server runs many races on one track, so it is done once.
-  if (!list) made.set(track, (list = track.before(() => work(track)).filter((c) => [-1, 0, 1].every((i) => !cleared(track, c.x + Math.cos(c.yaw) * c.sx * i, c.z - Math.sin(c.yaw) * c.sx * i, c.sz + 2)))));
+  if (!list) made.set(track, (list = track.before(() => work(track)).filter((c) => [-1, 0, 1].every((i) => !cleared(track, c.x + Math.cos(c.yaw) * c.sx * i, c.z - Math.sin(c.yaw) * c.sx * i)))));
   return list;
 }
 

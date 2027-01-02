@@ -30,11 +30,11 @@ test('twenty bots reach the lodge, and they do not all go the same way', () => {
   expect(Math.max(...times)).toBeLessThan(300);
   expect(Math.min(...times)).toBeGreaterThan(145);
   expect(new Set(ways).size).toBeGreaterThan(10);
-  // Behind the finish everybody stops on the road and stays there.
-  for (let i = 0; i < 60 * 12; i++) race.step();
-  for (const r of race.racers) expect(r.vehicle.body.linvel().z, `racer ${r.id}`).toBeLessThan(4);
+  // Behind the finish everybody drives off the cliff.
+  for (let i = 0; i < 60 * 30; i++) race.step();
+  expect(race.racers.filter((r) => r.plunge?.done).length).toBeGreaterThan(17);
   race.dispose();
-}, 60000);
+}, 120000);
 
 test('the ground under every road is as high as the road', () => {
   for (const r of track.routes) {

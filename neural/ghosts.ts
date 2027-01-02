@@ -53,8 +53,6 @@ function other(from: Ways): Ways {
 /** One race. It is null when they had an accident, because a ghost that crashes is no fun to chase, or when it is slower than `most`. */
 function drive(who: number, fit: Fit, seed: number, most: number, ways?: Ways): { time: number; lines: Trace[]; ways: Ways } | null {
   const race = new Race(track, [], seed, LAPS, undefined, 'carnage', 'rally', undefined, undefined, { who, fit, seed, time: 0, car });
-  // A ghost has no cliff to fly off.
-  race.falls = false;
   // As in the game, a crash hurts the engine and the axles.
   race.harm = true;
   if (brains !== 'bots') learned(race, net);

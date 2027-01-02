@@ -1,19 +1,22 @@
-import { clamp, lerp, noise, smoothstep } from './noise';
+import { clamp, lerp, noise, rng, smoothstep } from './noise';
+import { ROCK_VARIANTS } from './props';
 import type { Track } from './track';
-import type { V3 } from './vec';
+import type { Q4, V3 } from './vec';
 
-/** Half as wide as the road that leads to the edge. */
-export const ROAD = 8;
-/** The shape of the cliff. The first drop is a wall. Then walls and ledges follow each other, and at the bottom lie the stones that fell off it. */
-const FIRST = { long: 5, deep: 24 };
-const STEP = { ledge: 10.5, falls: 4.5, wall: 4, deep: 8.5 };
-const STEPS = { from: 5, to: 121 };
+/** The edge is straight for so many metres to both sides of the middle of the road. */
+export const LIP = 16;
+/** The shape of the cliff. The first drop is a wall. Then walls and ledges that lean outwards follow each other, and at the bottom lie the stones that fell off it. */
+const FIRST = { long: 4, deep: 18 };
+const STEP = { ledge: 9.5, falls: 5.5, wall: 5.5, deep: 11.5 };
+const STEPS = { from: 4, to: 214 };
 /** After that the land rises again, so that nobody rolls on for ever. */
-const SCREE = { to: 190, slope: 0.3, rise: 0.55 };
-/** From here on the sides rise, so that nobody tumbles out of the picture. */
-export const GULLY = 26;
+const SCREE = { to: 300, slope: 0.3, rise: 0.55 };
+/** From here on the sides rise. */
+const GULLY = 42;
+/** Where the steps end, in metres from the edge. */
+export const FOOT = STEPS.to;
 /** The land that the physics knows, and how far its corners are apart, in metres. */
-export const LAND = { half: 60, from: -4.8, to: 297.6, cell: 2.4 };
+export const LAND = { half: 84, from: -4.8, to: 367.2, cell: 2.4 };
 
 /** How deep the land lies `z` metres after the edge, without anything rough about it. */
 function profile(z: number): number {
@@ -31,34 +34,44 @@ function profile(z: number): number {
 export function cliffAt(x: number, z: number): number {
   const wide = Math.abs(x);
   // The edge is straight where the road ends, and ragged beside it.
-  const beside = smoothstep(ROAD, ROAD + 8, wide);
+  const beside = smoothstep(LIP, LIP + 10, wide);
   const down = smoothstep(4, 20, z);
-  const at = z + (noise(x * 0.06 + 3, z * 0.012) * 7 + noise(x * 0.19, 7.3) * 2.2) * Math.max(beside * 0.8, down);
+  const at = z + (noise(x * 0.05 + 3, z * 0.012) * 9 + noise(x * 0.19, 7.3) * 2.2) * Math.max(beside * 0.8, down);
   let y = profile(at);
   const rough = Math.max(down, beside * 0.6);
-  y += (noise(x * 0.14 + 11, z * 0.14) * 1.9 + noise(x * 0.31, z * 0.31 + 5) * 1.1) * rough;
-  // The walls of the gully. They end where the land begins.
-  const side = Math.max(0, wide - GULLY - noise(z * 0.035, x > 0 ? 2.5 : 8.5) * 7);
+  y += (noise(x * 0.14 + 11, z * 0.14) * 2.2 + noise(x * 0.31, z * 0.31 + 5) * 1.1) * rough;
+  // The sides of the gully. They end where the land begins.
+  const side = Math.max(0, wide - GULLY - noise(z * 0.035, x > 0 ? 2.5 : 8.5) * 9);
   // The same number on every computer, whatever it makes of the last digits.
   return Math.round((y + side * 2.6 + noise(x * 0.1, z * 0.1 + 40) * Math.min(6, side * 0.5)) * 64) / 64;
 }
 
-/** One place on the road from the finish line to the edge of the cliff, as the cliff sees it: its edge is at z = 0, and everybody falls along z. */
-export interface Step { x: number; y: number; z: number; /** Which way it leads, and how steeply it climbs, in radians. */ yaw: number; pitch: number; d: number }
+export interface Stone extends V3 { size: number; variant: number; turn: Q4 }
+let stones: readonly Stone[] | null = null;
+/** The boulders on the ledges and at the bottom. */
+function boulders(): readonly Stone[] {
+  if (stones) return stones;
+  const r = rng(77);
+  return (stones = Array.from({ length: 190 }, () => {
+    const z = 13 + r() ** 0.85 * 280;
+    const x = (r() * 2 - 1) * (GULLY + 4);
+    const size = Math.round((0.9 + r() ** 3 * 3.6) * 64) / 64;
+    // Exact numbers again: a turn about the upright axis, out of a square root and not out of a sine.
+    const w = Math.round(r() * 64) / 64;
+    // It lies in a hollow and not in the air, also where the land is steep.
+    const low = Math.min(...[[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => cliffAt(x + i * size * 0.6, z + j * size * 0.6)));
+    return { x: Math.round(x * 64) / 64, z: Math.round(z * 64) / 64, y: low + size * 0.25, size, variant: Math.floor(r() * ROCK_VARIANTS), turn: { x: 0, y: Math.sqrt(1 - w * w), z: 0, w } };
+  }));
+}
 
-/** Where the cliff behind the finish line of a map is, and the road that leads off it. */
+/** Where the road ends at a cliff, behind the finish line of a map that goes one way. The cliff sees itself from its edge, which is at z = 0, and it falls along z. */
 export interface Chasm {
   /** The middle of the edge. */
   at: V3;
-  /** Which way people fly off it, as an angle from the Z axis towards the X axis, with its sine and cosine. */
+  /** Which way it falls, as an angle from the Z axis towards the X axis, with its sine and cosine. */
   yaw: number;
   sin: number;
   cos: number;
-  /** The road from the line to the edge, and how long it is. */
-  way: Step[];
-  long: number;
-  /** Half as wide as the road at the line, where people come from. */
-  half: number;
   /** Half of the size of the map. */
   map: { x: number; z: number };
 }
@@ -69,8 +82,26 @@ export const toLocal = (c: Chasm, x: number, z: number): [x: number, z: number] 
 };
 export const toWorld = (c: Chasm, x: number, z: number): [x: number, z: number] => [c.at.x + x * c.cos + z * c.sin, c.at.z - x * c.sin + z * c.cos];
 
-/** How far the land around the cliff is lifted or lowered to the height of its edge, in metres, so that the cliff is as deep on every map. */
-const SHELF = { full: 95, none: 200, under: 1.5, /** On the map itself only the land right beside the edge, or people would race on other land than before. */ map: { full: 34, none: 60, back: 20 } };
+/** How high the floor of the cliff is at a place, or null anywhere else. */
+export function floorOf(c: Chasm, x: number, z: number): number | null {
+  const [a, b] = toLocal(c, x, z);
+  if (b > LAND.from && b <= 0 && Math.abs(a) < LIP) return c.at.y;
+  return b > 0 && b < LAND.to && Math.abs(a) < GULLY + 16 ? c.at.y + cliffAt(a, b) : null;
+}
+
+/** Whether the cliff is what people see and drive on at a place, as it sees itself. Beside it the land of the map may be lower, and other roads stay as they are. */
+export function bare(track: Track, a: number, b: number): boolean {
+  const c = track.chasm!;
+  const [x, z] = toWorld(c, a, b);
+  if (Math.abs(x) > c.map.x - 2 || Math.abs(z) > c.map.z - 2) return true;
+  const y = c.at.y + cliffAt(a, b);
+  return y < track.onceAt(x, z) + 0.4 && y > track.landAt(x, z) - 0.5;
+}
+/** The boulders of the cliff of a map. */
+export const stonesOf = (track: Track): readonly Stone[] => boulders().filter((s) => bare(track, s.x, s.z));
+
+/** How far the land around the cliff is lifted to the height of its edge, in metres, so that the cliff is as deep on every map. */
+const SHELF = { full: 105, none: 200, under: 1.5, /** On the map itself only the land right beside the edge, or people would race on other land than before. */ map: { full: 44, none: 70, back: 20 } };
 
 /** The height of the cliff and of the land around it. `land` is what would be there without it. */
 export function chasmAt(c: Chasm, x: number, z: number, land: number): number {
@@ -88,112 +119,59 @@ export function chasmAt(c: Chasm, x: number, z: number, land: number): number {
 }
 
 /** Inside this box the cliff is deeper than any sea or plain around the map, which then has a hole there: half of its width, and how long it is. */
-export const BOX = { half: 100, long: LAND.to + SHELF.none - 8 };
-
-/** How far a place is from the middle of the road to the edge, and the nearest place on it. */
-function onWay(c: Chasm, a: number, b: number): { far: number; y: number } {
-  let [far, y] = [Infinity, 0];
-  for (const s of c.way) {
-    const d = Math.hypot(s.x - a, s.z - b);
-    if (d < far) [far, y] = [d, s.y];
-  }
-  return { far, y };
-}
+export const BOX = { half: 108, long: LAND.to + SHELF.none - 8 };
 
 /**
- * Lays the road to the edge into the land and cuts the cliff. No road that people race on changes. It says which corners of the land are
- * different now, and how they were before, because the trees and the rocks are placed as if nothing had happened.
+ * Ends the road `past` metres behind the finish line, and cuts the cliff there. The road that people race on does not change. It says which
+ * corners of the land are different now, and how they were before, because the trees and the rocks are placed as if nothing had happened.
  */
-export function dig(track: Track, [lx, lz, degrees]: [number, number, number]): { chasm: Chasm; changed: Map<number, number> } {
+export function dig(track: Track, past: number): { chasm: Chasm; changed: Map<number, number> } {
   const { halfX, halfZ, nx, nz, cell } = track.world;
-  const s = track.placeOf(track.distance(1));
-  const road = track.net && !track.round ? track.routes.find((r) => r.s0 <= s && r.s1 >= s)! : track.main;
-  const line = track.sampleAt(road, s);
-  const yaw = (degrees * Math.PI) / 180;
-  const c: Chasm = { at: { x: lx, y: 0, z: lz }, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), way: [], long: 0, half: line.half, map: { x: halfX, z: halfZ } };
-  // A smooth bend from the line to the edge.
-  const long = Math.hypot(lx - line.x, lz - line.z);
-  const spots = Array.from({ length: 61 }, (_, i) => {
-    const t = i / 60;
-    const [a, b, e, f] = [2 * t ** 3 - 3 * t ** 2 + 1, t ** 3 - 2 * t ** 2 + t, 3 * t ** 2 - 2 * t ** 3, t ** 3 - t ** 2];
-    const [x, z] = [a * line.x + b * long * line.tx + e * lx + f * long * c.sin, a * line.z + b * long * line.tz + e * lz + f * long * c.cos];
-    // It crosses other roads on their level.
-    return { x, z, y: track.maskAt(x, z, 0) > 0.6 ? track.heightAt(x, z) : null };
-  });
-  const pins = [...spots.flatMap((p, i) => (p.y === null ? [] : [[i, p.y]]))];
-  c.at.y = Math.round((pins[pins.length - 1][1] + 1.2) * 64) / 64;
-  pins.push([60, c.at.y]);
-  let d = 0;
-  spots.forEach((p, i) => {
-    const b = pins.findIndex(([k]) => k >= i);
-    const [from, to] = [pins[Math.max(0, b - 1)], pins[b]];
-    const y = (to[0] === from[0] ? to[1] : lerp(from[1], to[1], smoothstep(from[0], to[0], i))) - c.at.y;
-    const [a, z] = toLocal(c, p.x, p.z);
-    const was = c.way[i - 1];
-    if (was) {
-      d += Math.hypot(a - was.x, z - was.z);
-      Object.assign(was, { yaw: Math.atan2(a - was.x, z - was.z), pitch: Math.atan2(y - was.y, d - was.d) });
-    }
-    c.way.push({ x: a, y, z, yaw: 0, pitch: 0, d });
-  });
-  c.long = d;
-
-  const kinds = track.grounds.length;
-  const k0 = Math.round((line.x + halfX) / cell) * (nz + 1) + Math.round((line.z + halfZ) / cell);
-  const roads = track.routes.flatMap((r) => r.samples.filter((p) => p.solid && Math.hypot(p.x - lx, p.z - lz) < 620));
+  const last = track.routes.reduce((a, b) => (b.s1 > a.s1 ? b : a));
+  const end = track.sampleAt(last, track.placeOf(track.distance(1)) + past);
+  const yaw = Math.atan2(end.tx, end.tz);
+  const c: Chasm = { at: { x: end.x, y: Math.round(end.y * 64) / 64, z: end.z }, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), map: { x: halfX, z: halfZ } };
+  const roads = track.routes.filter((r) => r !== last).flatMap((r) => r.samples.filter((p) => p.solid && Math.hypot(p.x - end.x, p.z - end.z) < 700));
   const changed = new Map<number, number>();
   for (let ix = 0; ix <= nx; ix++) for (let iz = 0; iz <= nz; iz++) {
     const [x, z] = [ix * cell - halfX, iz * cell - halfZ];
     const [a, b] = toLocal(c, x, z);
-    if (Math.abs(a) > SHELF.none || b < -160 || b > LAND.to + SHELF.none) continue;
+    if (Math.abs(a) > SHELF.none || b < -60 || b > LAND.to + SHELF.none) continue;
     const k = ix * (nz + 1) + iz;
     const was = track.heights[k];
     let y = chasmAt(c, x, z, was);
-    const on = b < 3 ? onWay(c, a, b) : { far: Infinity, y: 0 };
-    const edge = on.far - ROAD;
-    const beside = 1 - smoothstep(0.5, 9, edge);
-    if (beside > 0) y = lerp(y, b > 0.5 ? y : c.at.y + on.y, beside);
-    if (Math.abs(y - was) < 0.01 && edge > 2) continue;
-    // Roads stay as they are, with the land right beside them.
+    // The last metres before the edge are level, so that it is a clean one.
+    const level = smoothstep(-24, -9, b) * (1 - smoothstep(end.half + 1, end.half + 9, Math.abs(a)));
+    if (b <= 1 && level > 0) y = lerp(y, c.at.y, level);
+    if (Math.abs(y - was) < 0.01) continue;
+    // Other roads stay as they are, with the land right beside them.
     let free = 24;
     for (const p of roads) {
       const q = Math.hypot(p.x - x, p.z - z) - p.half;
       if (q < free) free = q;
     }
-    // But the road to the edge has to come right up to them, without a ditch between the two.
-    const keep = lerp(smoothstep(1.5, 8, free), smoothstep(0.2, 2, free), b > 0.5 ? 0 : beside);
+    const keep = smoothstep(1.5, 8, free);
     y = lerp(was, y, keep);
-    const paved = (1 - smoothstep(-1.5, 1.8, edge)) * (b > 1 ? 0 : 1);
-    if (paved > track.masks[k * 4]) {
-      track.masks[k * 4] = paved;
-      track.masks[k * 4 + 1] *= 1 - paved;
-      track.across[k] = Math.min(30, on.far);
-      if (keep > 0.5) for (let g = 0; g < kinds; g++) track.mix[k * kinds + g] = track.mix[k0 * kinds + g];
-    }
     if (Math.abs(y - was) < 0.01) continue;
     changed.set(k, was);
-    // The cliff itself is drawn finer, a little above this.
+    // The cliff itself is finer than the land of the map, and lies a little above this.
     track.heights[k] = b > 1 && y < was - 2 && y < c.at.y - 3 ? y - 1.5 * keep : y;
   }
+  for (const p of last.samples) {
+    const [, b] = toLocal(c, p.x, p.z);
+    if (b > -24) p.y = lerp(p.y, c.at.y, smoothstep(-24, -9, b));
+  }
+  // The road ends here.
+  const n = last.samples.indexOf(end) + 1;
+  last.samples.length = n;
+  last.s1 = end.s;
   return { chasm: c, changed };
 }
 
 /** Whether something that stands here would be in the way of whoever flies off the cliff, or stand on land that is gone. */
-export function cleared(track: Track, x: number, z: number, room = 2): boolean {
+export function cleared(track: Track, x: number, z: number): boolean {
   const c = track.chasm;
   if (!c) return false;
   const [a, b] = toLocal(c, x, z);
-  if (b > -8 && b < LAND.to && Math.abs(a) < GULLY + 20 + Math.max(0, b)) return true;
-  return b < 3 && b > -160 && onWay(c, a, b).far < ROAD + room;
-}
-
-/** A place on the road to the edge, so many metres after the line. */
-export function stepAt(c: Chasm, d: number): Step {
-  const { way } = c;
-  let i = 0;
-  while (i < way.length - 2 && way[i + 1].d <= d) i++;
-  const [p, q] = [way[i], way[i + 1]];
-  const k = clamp((d - p.d) / (q.d - p.d || 1), 0, 1);
-  const r = i + 1 < way.length - 1 ? q : p;
-  return { x: lerp(p.x, q.x, k), y: lerp(p.y, q.y, k), z: lerp(p.z, q.z, k), yaw: lerp(p.yaw, r.yaw, k), pitch: lerp(p.pitch, r.pitch, k), d };
+  return b > -6 && b < LAND.to && Math.abs(a) < GULLY + 24 + Math.max(0, b);
 }

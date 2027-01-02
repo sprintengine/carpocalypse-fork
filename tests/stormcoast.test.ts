@@ -607,9 +607,9 @@ test('twenty bots reach the harbour, and the first of them takes about two and a
   expect(Math.max(...times)).toBeLessThan(260);
   expect(Math.min(...times)).toBeGreaterThan(140);
   expect(Math.min(...times)).toBeLessThan(190);
-  // Behind the finish everybody stops on the road and stays out of the shed.
-  for (let i = 0; i < 60 * 12; i++) race.step();
-  for (const r of race.racers) expect(r.vehicle.speed, `racer ${r.id}`).toBeLessThan(4);
+  // Behind the finish everybody drives off the cliff.
+  for (let i = 0; i < 60 * 40; i++) race.step();
+  expect(race.racers.filter((r) => r.plunge?.done).length).toBeGreaterThan(17);
   race.dispose();
 });
 

@@ -104,7 +104,7 @@ export const turini: MapData = {
   main: { points: [], half: HALF },
   branches: [],
   river: [],
-  cliff: [649, -87, 53],
+  cliff: 122,
   startS: 62,
   land,
   ground: ({ x, z, y }) => [0, 0.5 + fbm(x * 0.02, z * 0.02, 2) * 0.5, snowAt(x, z, y)],

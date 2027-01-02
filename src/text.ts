@@ -61,7 +61,7 @@ export const TEXT = {
     // In a race
     healthy: 'Still healthy',
     raceAgain: 'Go again',
-    results: 'Results',
+    results: 'Who won?',
     // The buttons on a phone, for people who cannot see their pictures
     reset: 'Back to the road',
     bomb: 'Drop a bomb',
@@ -376,8 +376,6 @@ export const TEXT = {
     watchNext: 'Any key: next',
     watchNextTouch: 'Tap: next',
   },
-
-  /** Behind the finish line of a race everybody flies off a cliff, and whoever gets furthest down it earns money. */
 
   /** The only words that jump up while people drive: something big happens on the map. Everything else is a sign, a sound or a number. */
   events: {

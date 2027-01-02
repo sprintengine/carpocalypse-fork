@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { fitOf, lastsOf, REDLINE, SOLID, type Fit, type Spare } from './addons';
-import { clamp, lerp, rng } from './noise';
+import { lerp, rng } from './noise';
 import { addBlockColliders, floodAt, type Mode } from './arena';
 import { Bombs, TOLD, type Bomb } from './bombs';
 import { Bounty } from './bounty';
@@ -45,14 +45,17 @@ import type { Rules } from './rules';
 import { HEFT, SADDLE } from './weight';
 import { BURST, Style, type Award, type Way } from './style';
 import { FIGHT, PAINT, startOf, teamed, teamOf, type Teams } from './teams';
+import { LAND, toLocal } from './chasm';
+import { addChasm, Plunge, type Plunging } from './plunge';
 import { Railway } from './railway';
 import { Surf } from './surf';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, rotate, sub, v3, yawQ, type Q4, type V3 } from './vec';
-import type { Leap } from './plunge';
 import { FLAT, G_WORLD, GRAVITY, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
 
 export const DT = 1 / 60;
+/** So many seconds after the line somebody who has not driven off the cliff is not going to. */
+const ROLLS = 11;
 export const RACERS = 20;
 export const LAPS = 3;
 /** How long somebody sits in the lava before they are back on the road. */
@@ -184,8 +187,6 @@ export interface Underway {
   /** The fences that lie on the ground. */
   broken: number[];
   bombs: Omit<Bomb, 'id'>[];
-  /** How everybody who is through came over the line. */
-  leaps: [id: number, leap: Leap][];
 }
 
 export interface Racer {
@@ -217,6 +218,8 @@ export interface Racer {
   wet: boolean;
   /** How long ago they touched lava, in seconds. It is 0 for everybody else. */
   burn: number;
+  /** How they fall down the cliff at the end of the road, once they have driven off it. */
+  plunge: Plunging | null;
   /** Time spent stuck, upside down or far from the road. */
   trouble: number;
   /** How long they still have to stand on the road after a reset. */
@@ -312,10 +315,10 @@ export class Race {
   readonly racers: Racer[] = [];
   readonly props: Prop[];
   readonly boosts: Boost[];
+  /** The cliff at the end of the road, on a map that goes one way. */
+  readonly cliff: Plunge | null = null;
   /** Fences and trees that no longer stand. */
   readonly broken = new Set<number>();
-  /** How everybody came over the finish line, by their number. Behind it they drive off a cliff, which is only for show. Only a plain race ends like that. */
-  readonly leaps = new Map<number, Leap>();
   /** The trunks of trees, by their place in `props`, and the tree of each collider. */
   private readonly trunks: Map<number, RAPIER.Collider>;
   private readonly treeOf = new Map<number, number>();
@@ -421,8 +424,23 @@ export class Race {
         .setFriction(0.5)
         .setCollisionGroups(G_WORLD),
     );
+    const { chasm } = track;
+    if (chasm) addChasm(this.world, track, chasm, G_WORLD);
+    if (chasm) this.cliff = new Plunge(this, chasm);
     for (const [x, z, hx, hz] of [[2 - halfX, 0, 1, halfZ], [halfX - 2, 0, 1, halfZ], [0, 2 - halfZ, halfX, 1], [0, halfZ - 2, halfX, 1]]) {
-      this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, track.net ? 900 : 200, hz).setTranslation(x, 0, z).setCollisionGroups(G_WORLD));
+      const wall = (x: number, z: number, hx: number, hz: number): void => void this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, track.net ? 900 : 200, hz).setTranslation(x, 0, z).setCollisionGroups(G_WORLD));
+      if (!chasm) {
+        wall(x, z, hx, hz);
+        continue;
+      }
+      // Where the cliff leaves the map there is no wall.
+      const [n, long] = [Math.ceil(Math.max(hx, hz) / 10), Math.max(hx, hz)];
+      for (let i = 0; i < n; i++) {
+        const [at, half] = [((i + 0.5) / n * 2 - 1) * long, long / n];
+        const [px, pz] = hx > hz ? [x + at, z] : [x, z + at];
+        const [a, b] = toLocal(chasm, px, pz);
+        if (Math.abs(a) > LAND.half + half || b < 0 || b > LAND.to) wall(px, pz, hx > hz ? half : hx, hx > hz ? hz : half);
+      }
     }
     this.props = buildProps(track);
     this.boosts = buildBoosts(track);
@@ -468,7 +486,7 @@ export class Race {
       if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : this.crew ? CREW_PAINT + this.crew.side[id] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
-        s, progress: -5 - row * 7.5, route: arena ? track.main : road, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, place: slot + 1,
+        s, progress: -5 - row * 7.5, route: arena ? track.main : road, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, plunge: null, place: slot + 1,
         wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, spare: false, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: across * 3.6, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, drifted: 0, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
       });
     }
@@ -541,12 +559,11 @@ export class Race {
 
   /** What somebody has to know who comes into the race now. */
   get underway(): Underway {
-    return { broken: [...this.broken], bombs: this.bombs.list.map(({ id: _, ...b }) => b), leaps: [...this.leaps] };
+    return { broken: [...this.broken], bombs: this.bombs.list.map(({ id: _, ...b }) => b) };
   }
 
   /** Brings the race of whoever drives this racer to where the server already is. `keep` picks the bombs here that the server has not heard of. */
-  resume(id: number, { broken, bombs, leaps }: Underway, keep: (b: Bomb) => boolean): void {
-    for (const [who, leap] of leaps) this.leaps.set(who, leap);
+  resume(id: number, { broken, bombs }: Underway, keep: (b: Bomb) => boolean): void {
     for (const i of broken) {
       this.broken.add(i);
       this.trunks.get(i)?.setEnabled(false);
@@ -579,27 +596,16 @@ export class Race {
     return this.closed || !!this.rules?.over;
   }
 
-  /** Off, people only roll on behind the line. Whoever records a ghost needs that. */
-  falls = true;
-
-  /** Whether the road ends at a cliff for whoever is through. That is so in every game with a finish line. */
-  get plunges(): boolean {
-    return this.falls && !!this.track.chasm && !this.contest && !this.rules?.endless;
-  }
-
-  /** How they would go over the finish line now. */
-  leapOf(r: Racer): Leap {
-    const { pos, body } = r.vehicle;
-    const { p } = this.track.net ? this.track.locateOn(pos.x, pos.y, pos.z, r.s, r.route) : this.track.locate(pos.x, pos.y, pos.z, r.s);
-    const v = body.linvel();
-    const near = (n: number): number => Math.round(n * 100) / 100;
-    const turn = Math.atan2(v.x * p.tz - v.z * p.tx, v.x * p.tx + v.z * p.tz);
-    return { speed: near(Math.hypot(v.x, v.z)), lane: near(clamp(((pos.x - p.x) * p.tz - (pos.z - p.z) * p.tx) / p.half, -1, 1)), turn: near(clamp(turn, -1, 1)) };
-  }
-
   /** They are at the finish. After the end of a convoy nobody gets a time there any more, but the others still come down. */
   there(r: Racer): boolean {
     return r.finishedAt !== null || (r.outAt === null && r.progress >= this.goal && this.settled);
+  }
+
+  /** They are through, and on the way to the cliff at the end of the road or down it. Whoever stops before the edge is not for long. */
+  falling(id: number): boolean {
+    const r = this.racers[id];
+    if (!this.cliff || r.gone || r.finishedAt === null) return false;
+    return r.plunge ? !r.plunge.done : this.time - r.finishedAt < ROLLS;
   }
 
   /** Somebody still drives them towards the finish, also when that changes nothing any more. An arena has no finish. */
@@ -700,8 +706,8 @@ export class Race {
   /** Puts a racer back on the road just behind where they left it, where they have to wait. */
   reset(r: Racer): void {
     if (this.contest) return this.contest.upright(r);
-    // Nor does anybody come back who has driven off the cliff behind the line.
-    if (r.wait || r.outAt !== null || (r.gone && r.finishedAt !== null) || this.rules?.returns(r)) return;
+    // Nobody comes back from the cliff at the end of the road.
+    if (r.wait || r.outAt !== null || (this.cliff && this.there(r)) || this.rules?.returns(r)) return;
     // Help is for accidents. Whoever only presses the button, or drives into the sea, gets none.
     const help = r.ragdoll || r.burn || r.trouble > 1.2 ? this.rules?.beside(r) : null;
     // Whoever has lain in a wreck until the end has waited already. Pressing the button early does not get round it.
@@ -832,7 +838,7 @@ export class Race {
   /** Brings a remote vehicle to where its own computer says it is. `age` is how old that news is, in seconds. */
   follow(r: Racer, m: Moving, age: number, jump = false): void {
     // Whoever is out does not get back in, and nobody drives a vehicle that is gone.
-    if ((r.outAt !== null && (r.gone || !m.thrown)) || (r.gone && r.finishedAt !== null)) return;
+    if (r.outAt !== null && (r.gone || !m.thrown)) return;
     const { body } = r.vehicle;
     if (m.thrown && !r.ragdoll) this.throwRider(r);
     if (!m.thrown && r.ragdoll) {
@@ -961,10 +967,7 @@ export class Race {
       r.s = near.p.s;
       r.route = near.route;
       if (Math.floor(r.progress / track.length) > lap) this.bots.pickBranches(r);
-      if (this.judge && racing(r) && r.progress >= this.goal && !this.settled && r !== this.phantom?.racer) {
-        r.finishedAt = this.time;
-        if (this.plunges) this.leaps.set(r.id, this.leapOf(r));
-      }
+      if (this.judge && racing(r) && r.progress >= this.goal && !this.settled && r !== this.phantom?.racer) r.finishedAt = this.time;
     }
     r.offTrack = near.dist - near.p.half;
 
@@ -1034,6 +1037,8 @@ export class Race {
     const { track } = this;
     const v = r.vehicle;
     const there = this.there(r);
+    // Or they drive on, off the cliff.
+    if (there && this.cliff) return;
     if (there && !r.remote) {
       r.controls.throttle *= 0.55;
       r.controls.boost = false;
@@ -1169,7 +1174,7 @@ export class Race {
       if (r.gone) continue;
       if (r.ease && !r.ease.step(DT)) r.ease = null;
       if (r.remote) this.catchUp(r);
-      else if ((r.bot || r.finishedAt !== null) && !this.taught?.(r)) (this.pilot ?? this.ambush ?? this.bots).drive(r);
+      else if ((r.bot || (r.finishedAt !== null && !this.cliff)) && !this.taught?.(r)) (this.pilot ?? this.ambush ?? this.bots).drive(r);
       // Everybody has the same car, except that bots may have a handicap. In the test yard the player picks how it drives.
       if (this.real) {
         const v = r.vehicle;
@@ -1234,6 +1239,7 @@ export class Race {
     this.surf?.step(DT);
     this.fair?.step(DT);
     this.railway?.step(DT);
+    this.cliff?.step(DT);
     this.outs.step();
     this.rank();
     // What happens to a ghost happened long ago, so nobody sees or hears it.

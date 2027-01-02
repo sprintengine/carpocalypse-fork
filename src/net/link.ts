@@ -248,8 +248,6 @@ export class Link {
       this.onSorry(m.why);
     } else if (m.t === 'awards') {
       this.onAwards(m.awards);
-    } else if (m.t === 'leaps') {
-      for (const [id, leap] of m.leaps) this.race?.leaps.set(id, leap);
     } else if (m.t === 'rage') {
       this.onRage(m.id, m.at);
     } else if (m.t === 'end') {
@@ -259,7 +257,7 @@ export class Link {
       this.latest = null;
       this.free();
       // Whoever only watches has nobody to wait for any more. The others drive on alone if they like, as after a race.
-      if (race?.rules && !race.contest && !racing(race.racers[this.you])) race.close();
+      if (race?.rules && !race.contest && !racing(race.racers[this.you]) && !race.falling(this.you)) race.close();
       this.onEnd();
     } else if (m.t === 'no') {
       this.stop(m.why);

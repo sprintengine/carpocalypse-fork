@@ -1,238 +1,130 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { cliffAt, GULLY, LAND, ROAD, stepAt, type Chasm } from './chasm';
-import { clamp, lerp, rng, smoothstep } from './noise';
-import { rockPoints, ROCK_VARIANTS } from './props';
-import { len, mul, rotate, sub, v3, type Q4, type V3 } from './vec';
-import { G_WORLD, type Spec } from './vehicle';
+import { bare, cliffAt, FOOT, LAND, LIP, stonesOf, toLocal, toWorld, type Chasm, type Stone } from './chasm';
+import { rockPoints } from './props';
+import type { Race, Racer } from './race';
+import type { Track } from './track';
+import { add, len, mul, v3, type V3 } from './vec';
 
-/** How somebody came over the finish line of a race. Everything about their fall follows from this, so every screen works out the same one. */
-export interface Leap {
-  /** How fast they were, in m/s. */
-  speed: number;
-  /** How far to the side of the road, from -1 to 1. */
-  lane: number;
-  /** How far they pointed away from the road, in radians. */
-  turn: number;
-}
-
-export interface Stone extends V3 { size: number; variant: number; turn: Q4 }
-/** The boulders on the ledges and at the bottom. */
-export const STONES: readonly Stone[] = (() => {
-  const r = rng(77);
-  return Array.from({ length: 90 }, () => {
-    const z = 14 + r() ** 0.85 * 190;
-    const x = (r() * 2 - 1) * (GULLY + 4);
-    const size = Math.round((0.9 + r() ** 3 * 3.4) * 64) / 64;
-    // Exact numbers again: a turn about the upright axis, out of a square root and not out of a sine.
-    const w = Math.round(r() * 64) / 64;
-    // It lies in a hollow and not in the air, also where the land is steep.
-    const low = Math.min(...[[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => cliffAt(x + i * size * 0.6, z + j * size * 0.6)));
-    return { x: Math.round(x * 64) / 64, z: Math.round(z * 64) / 64, y: low + size * 0.25, size, variant: Math.floor(r() * ROCK_VARIANTS), turn: { x: 0, y: Math.sqrt(1 - w * w), z: 0, w } };
-  });
-})();
-
-let land: { points: Float32Array; corners: Uint32Array } | null = null;
-/** The corners and the triangles of the land. The picture uses the same ones, so a car hits what people see. */
-export function landOf(): { points: Float32Array; corners: Uint32Array } {
-  if (land) return land;
+const made = new WeakMap<Track, { points: Float32Array; corners: Uint32Array; stones: readonly Stone[] }>();
+/** The corners and the triangles of the cliff of a map, which are those of its picture, and its boulders. */
+function landOf(track: Track): { points: Float32Array; corners: Uint32Array; stones: readonly Stone[] } {
+  const old = made.get(track);
+  if (old) return old;
   const { half, from, to, cell } = LAND;
   const [nx, nz] = [Math.round((2 * half) / cell), Math.round((to - from) / cell)];
   const points = new Float32Array((nx + 1) * (nz + 1) * 3);
-  const corners = new Uint32Array(nx * nz * 6);
-  let [p, c] = [0, 0];
+  const corners: number[] = [];
+  let p = 0;
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const [x, z] = [i * cell - half, from + j * cell];
     // One row of corners lies exactly on the edge.
     const e = Math.abs(z) < cell / 2 ? 0 : z;
-    points[p++] = x;
-    points[p++] = cliffAt(x, e);
-    points[p++] = e;
-    if (i === nx || j === nz) continue;
+    points.set([x, cliffAt(x, e), e], p);
+    p += 3;
+    // Before the edge it only closes the gap to the land of the map.
+    if (i === nx || j === nz || (e < 0 && Math.abs(x + cell / 2) > LIP) || (e > 3 && !bare(track, x + cell / 2, z + cell / 2))) continue;
     const a = j * (nx + 1) + i;
-    for (const k of [a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2]) corners[c++] = k;
+    corners.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2);
   }
-  return (land = { points, corners });
+  const all = { points, corners: new Uint32Array(corners), stones: stonesOf(track) };
+  made.set(track, all);
+  return all;
 }
 
-const DT = 1 / 60;
-const GRAVITY = 21;
-/** A fast car flies further, but even the fastest still meets the rocks: this is how fast somebody leaves the edge, in m/s. */
-const OVER = { least: 11, more: 42, half: 55 };
-/** It counts as lying still below this speed, in m/s, for so many seconds, and after the last number it is over anyway. */
-const STILL = { speed: 0.7, seconds: 0.5, most: 20 };
-/** Nobody gets stuck on the first ledge: for so many seconds after the first blow, whoever is slower than this is pulled on down, by so many m/s². */
-const PULL = { seconds: 5, below: 9, by: 15 };
-/** A change of speed of this many m/s in one step is a hit. */
-const HIT = 4;
-
-export const overEdge = (speed: number): number => OVER.least + (OVER.more * Math.max(0, speed)) / (Math.max(0, speed) + OVER.half);
-
-/** A blow on the way down. */
-export interface Smash {
-  /** In seconds since they came over the line. */
-  t: number;
-  /** How much speed it cost, in m/s. */
-  force: number;
-  at: V3;
-  /** Where on the vehicle, which way out of the rock, and how fast it went against it, all as the vehicle sees them. */
-  on: V3;
-  way: V3;
-  speed: V3;
-}
-
-/** What falls: the vehicle as a box, without its wheels. */
-export type Body = Pick<Spec, 'half' | 'boxY' | 'wheelY' | 'wheelR'>;
-
-/** The ground as a world of its own, where nothing else is. */
-export function gorge(): RAPIER.World {
-  const world = new RAPIER.World(v3(0, -GRAVITY, 0));
-  world.timestep = DT;
-  const { points, corners } = landOf();
-  world.createCollider(RAPIER.ColliderDesc.trimesh(points, corners).setFriction(0.75).setRestitution(0.2).setCollisionGroups(G_WORLD));
-  // Nobody sees these walls, and hardly anybody gets to them.
-  for (const side of [-1, 1]) world.createCollider(RAPIER.ColliderDesc.cuboid(1, 300, 400).setTranslation(side * (LAND.half - 4), 0, 200).setCollisionGroups(G_WORLD));
-  for (const s of STONES) {
+/** Puts the cliff into the world of a race. */
+export function addChasm(world: RAPIER.World, track: Track, c: Chasm, groups: number): void {
+  const turn = { x: 0, y: Math.sin(c.yaw / 2), z: 0, w: Math.cos(c.yaw / 2) };
+  const rock = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(c.at.x, c.at.y, c.at.z).setRotation(turn));
+  const { points, corners, stones } = landOf(track);
+  world.createCollider(RAPIER.ColliderDesc.trimesh(points, corners, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.45).setRestitution(0.25).setCollisionGroups(groups), rock);
+  for (const s of stones) {
     const hull = RAPIER.ColliderDesc.convexHull(rockPoints(s.variant).map((n) => Math.round(n * s.size * 256) / 256));
-    if (hull) world.createCollider(hull.setTranslation(s.x, s.y, s.z).setRotation(s.turn).setFriction(0.5).setRestitution(0.3).setCollisionGroups(G_WORLD));
+    if (hull) world.createCollider(hull.setTranslation(s.x, s.y, s.z).setRotation(s.turn).setFriction(0.4).setRestitution(0.35).setCollisionGroups(groups), rock);
   }
-  return world;
+  // Nobody sees these walls, and hardly anybody gets to them. On the map itself there are none, because other roads may be there.
+  for (const side of [-1, 1]) for (let z = 10; z < LAND.to; z += 20) {
+    const [x, y] = toWorld(c, side * (LAND.half - 3), z);
+    if (Math.abs(x) > c.map.x || Math.abs(y) > c.map.z) world.createCollider(RAPIER.ColliderDesc.cuboid(1, 400, 10).setTranslation(side * (LAND.half - 3), 0, z).setCollisionGroups(groups), rock);
+  }
+  world.createCollider(RAPIER.ColliderDesc.cuboid(LAND.half, 400, 1).setTranslation(0, 0, LAND.to - 3).setCollisionGroups(groups), rock);
 }
 
-/** One vehicle that falls down the cliff. Nobody else is there, because everybody falls alone: then it does not matter who comes when. */
-export class Fall {
-  /** Where it is after every step since it left the edge: three numbers for the place and four for how it is turned. */
-  readonly path: number[] = [];
-  readonly smashes: Smash[] = [];
-  /** How long it took to the edge, in seconds. */
-  readonly edge: number;
-  readonly over: number;
-  /** How fast they come over the line, and how many metres later the edge is. */
-  private readonly from: number;
-  private readonly long: number;
-  /** How far from the edge it has come to lie, in metres, or null while it still falls. */
-  metres: number | null = null;
-  private world: RAPIER.World | null;
-  private readonly body: RAPIER.RigidBody;
-  private still = 0;
-  private readonly x0: number;
-  private readonly dx: number;
-  private readonly high: number;
+/** Off the edge everybody falls so much harder, in m/s², and the air slows them down by this share a second, or the fast ones would sail over most of the rocks. */
+const FALLS = { pull: 9, air: 0.32 };
+/** A blow takes a wheel off from `wheel` m/s on, and the driver flies out at `driver`. Two blows in one crash only take one wheel. */
+const BLOW = { wheel: 6, driver: 9, apart: 0.12, rolls: 3.5 };
+/** Whoever gets stuck on a ledge within so many seconds of the first blow, slower than `below` m/s, slides on down by so many m/s². */
+const SLIDES = { seconds: 12, below: 14, by: 20 };
+/** A wreck counts as lying still below this speed, in m/s, for so many seconds, and after the last number it is over anyway. */
+const STILL = { speed: 0.9, seconds: 0.6, most: 24 };
+/** After this many blows it burns. */
+const BURNS = 4;
 
-  /** `seed` is that of the race, so that the same leap does not always end in the same way. */
-  constructor(readonly leap: Leap, readonly shape: Body, seed: number, id: number, private readonly chasm: Chasm) {
-    const r = rng(seed * 31 + id * 7919 + 5);
-    this.over = Math.round(overEdge(leap.speed) * 64) / 64;
-    // Everybody gets to the edge, also whoever only just rolls over the line.
-    this.from = Math.max(9, leap.speed);
-    this.long = chasm.long;
-    this.edge = (2 * this.long) / (this.from + this.over);
-    this.high = shape.wheelR - shape.wheelY;
-    // Whoever slides over the line goes on to the side.
-    this.dx = Math.round(clamp(leap.turn, -0.5, 0.5) * 0.3 * this.over * 64) / 64;
-    this.x0 = Math.round(clamp(leap.lane, -1, 1) * (ROAD - 2) * 64) / 64;
-    const world = (this.world = gorge());
-    const turn = (): number => Math.round((r() * 2 - 1) * 64) / 64;
-    this.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(this.x0, this.high, 0).setLinvel(this.dx, 1.5, this.over)
-      .setAngvel(v3(0.55 + turn() * 0.45, turn() * 0.5, turn() * 0.9)).setLinearDamping(0.02).setAngularDamping(0.25).setCcdEnabled(true).setCanSleep(false));
-    const { half } = shape;
-    // Rounded corners roll on where sharp ones would dig in.
-    const round = Math.min(half.x, half.y) * 0.45;
-    world.createCollider(RAPIER.ColliderDesc.roundCuboid(half.x - round, half.y - round, half.z - round, round).setTranslation(0, shape.boxY, 0)
-      .setDensity(160).setFriction(0.6).setRestitution(0.3).setCollisionGroups((0x0002 << 16) | 0x0001), this.body);
-  }
+/** What became of somebody since they drove off the edge. */
+export interface Plunging {
+  /** When that was. */
+  at: number;
+  blows: number;
+  /** When the first and the last blow were. */
+  first: number;
+  last: number;
+  still: number;
+  /** The wreck lies still at the bottom. */
+  done: boolean;
+  burns: boolean;
+}
 
-  get done(): boolean {
-    return !this.world;
-  }
+/**
+ * The cliff at the end of a map that goes one way. It is a part of the land, and whoever comes over the line drives on and off the edge by
+ * themselves. This only sees to it that they come down hard, and that nothing much is left of them at the bottom.
+ */
+export class Plunge {
+  constructor(private readonly race: Race, private readonly chasm: Chasm) {}
 
-  /** How many seconds since they came over the line are known by now. */
-  get known(): number {
-    return this.edge + this.path.length / 7 * DT;
-  }
-
-  /** When it came to lie still, in seconds since they came over the line. */
-  get ends(): number {
-    return this.metres === null ? Infinity : this.known;
-  }
-
-  /** Works out one more step. */
-  step(): void {
-    const { world, body } = this;
-    if (!world) return;
-    const [was, q] = [body.linvel(), body.rotation()];
-    const first = this.smashes[0]?.t;
-    if (first !== undefined && this.known - first < PULL.seconds && len(was) < PULL.below) body.setLinvel(v3(was.x, was.y + PULL.by * 0.3 * DT, was.z + PULL.by * DT), true);
-    world.step();
-    const [p, v, turned] = [body.translation(), body.linvel(), body.rotation()];
-    this.path.push(p.x, p.y, p.z, turned.x, turned.y, turned.z, turned.w);
-    const change = v3(v.x - was.x, v.y - was.y + GRAVITY * DT, v.z - was.z);
-    const force = len(change);
-    if (force > HIT) {
-      const back = { x: -q.x, y: -q.y, z: -q.z, w: q.w };
-      const way = rotate(back, mul(change, 1 / force));
-      const { half, boxY } = this.shape;
-      // The corner that points at the rock.
-      const k = Math.max(Math.abs(way.x) / half.x, Math.abs(way.y) / half.y, Math.abs(way.z) / half.z) || 1;
-      const on = v3(-way.x / k, boxY - way.y / k, -way.z / k);
-      const at = rotate(turned, on);
-      this.smashes.push({ t: this.known, force, at: v3(p.x + at.x, p.y + at.y, p.z + at.z), on, way, speed: rotate(back, was) });
-    }
-    this.still = len(v) < STILL.speed ? this.still + DT : 0;
-    if (this.still > STILL.seconds || this.path.length / 7 * DT > STILL.most) {
-      this.metres = Math.max(0, Math.round(p.z * 10) / 10);
-      this.stop();
+  /** Runs for everybody after every physics step. */
+  step(dt: number): void {
+    for (const r of this.race.racers) {
+      if (r.gone || !this.race.there(r) || r === this.race.phantom?.racer) continue;
+      const { pos } = r.vehicle;
+      const [a, b] = toLocal(this.chasm, pos.x, pos.z);
+      if (!r.plunge && b > 1 && b < LAND.to && Math.abs(a) < LAND.half) r.plunge = { at: this.race.time, blows: 0, first: Infinity, last: -Infinity, still: 0, done: false, burns: false };
+      if (r.plunge && !r.plunge.done) this.fall(r, r.plunge, b, dt);
     }
   }
 
-  /** Works out everything up to this many seconds after the line. */
-  until(t: number): void {
-    while (this.world && this.known < t) this.step();
+  private fall(r: Racer, p: Plunging, along: number, dt: number): void {
+    const v = r.vehicle;
+    const { body } = v;
+    const { time } = this.race;
+    const { sin, cos } = this.chasm;
+    const way = v3(sin, 0, cos);
+    const now = body.linvel();
+    const pace = len(now);
+    let more: V3 = v3(0, -FALLS.pull * dt, 0);
+    if (!v.grounded) more = add(more, mul(v3(now.x, 0, now.z), -FALLS.air * dt));
+    if (time - p.first < SLIDES.seconds && pace < SLIDES.below && along < FOOT) more = add(more, mul(add(way, v3(0, 0.3, 0)), SLIDES.by * dt));
+    if (!r.remote || p.blows) body.setLinvel(add(now, more), true);
+    // Nobody is hurt by rolling over the edge, only by what comes after it.
+    if (v.impact > BLOW.wheel && time - p.last > BLOW.apart && time > p.at + 0.15) this.blow(r, p, way);
+    p.still = pace < STILL.speed ? p.still + dt : 0;
+    p.done = p.still > STILL.seconds || time - p.at > STILL.most;
   }
 
-  /** Where it is, `t` seconds after it came over the line. What is not worked out yet looks like the last that is. */
-  at(t: number, p: V3, q: Q4): void {
-    if (t < this.edge || !this.path.length) {
-      const s = clamp(t, 0, this.edge);
-      const d = s * this.from + ((this.over - this.from) * s * s) / (2 * this.edge);
-      const on = stepAt(this.chasm, d);
-      const k = smoothstep(0, 1, d / this.long);
-      // They come from where they were on the road, pointing wherever they pointed.
-      const side = lerp(clamp(this.leap.lane, -1, 1) * this.chasm.half, this.x0, k);
-      const yaw = on.yaw + clamp(this.leap.turn, -1, 1) * (1 - Math.min(1, d / 30)) ** 2;
-      Object.assign(p, { x: on.x + Math.cos(on.yaw) * side, y: on.y + this.high, z: on.z - Math.sin(on.yaw) * side });
-      const [a, b, e, f] = [Math.sin(yaw / 2), Math.cos(yaw / 2), Math.sin(-on.pitch / 2), Math.cos(on.pitch / 2)];
-      Object.assign(q, { x: b * e, y: a * f, z: -a * e, w: b * f });
-      return;
-    }
-    const { path } = this;
-    const last = path.length / 7 - 1;
-    const f = clamp((t - this.edge) / DT, 0, last);
-    const i = Math.floor(f);
-    const [a, b, k] = [i * 7, Math.min(last, i + 1) * 7, f - i];
-    const mix = (n: number, sign = 1): number => path[a + n] + (path[b + n] * sign - path[a + n]) * k;
-    Object.assign(p, { x: mix(0), y: mix(1), z: mix(2) });
-    const sign = path[a + 3] * path[b + 3] + path[a + 4] * path[b + 4] + path[a + 5] * path[b + 5] + path[a + 6] * path[b + 6] < 0 ? -1 : 1;
-    const [x, y, z, w] = [mix(3, sign), mix(4, sign), mix(5, sign), mix(6, sign)];
-    const l = Math.hypot(x, y, z, w) || 1;
-    Object.assign(q, { x: x / l, y: y / l, z: z / l, w: w / l });
-  }
-
-  /** How fast it is then, in m/s. */
-  speedAt(t: number): V3 {
-    const { path } = this;
-    const i = Math.round((t - this.edge) / DT);
-    if (i < 1 || path.length < 14) {
-      const k = clamp(t / this.edge, 0, 1);
-      const [v, { yaw }] = [lerp(this.from, this.over, k), stepAt(this.chasm, k * this.long)];
-      return v3(Math.sin(yaw) * v, 0, Math.cos(yaw) * v);
-    }
-    const k = Math.min(i, path.length / 7 - 1) * 7;
-    return mul(sub(v3(path[k], path[k + 1], path[k + 2]), v3(path[k - 7], path[k - 6], path[k - 5])), 1 / DT);
-  }
-
-  /** Gives the memory of the physics back. What is known stays. */
-  stop(): void {
-    this.world?.free();
-    this.world = null;
+  private blow(r: Racer, p: Plunging, way: V3): void {
+    const v = r.vehicle;
+    const { time } = this.race;
+    p.blows++;
+    if (p.first === Infinity) p.first = time;
+    p.last = time;
+    p.burns ||= p.blows >= BURNS;
+    if (r.remote) return;
+    // It tumbles head over heels, and a little to the side.
+    const side = (((r.id * 7 + p.blows * 5) % 5) - 2) * 0.5;
+    if (p.blows < 4) v.body.setAngvel(add(v.body.angvel(), v3(way.z * BLOW.rolls + way.x * side, side, -way.x * BLOW.rolls + way.z * side)), true);
+    const { lost } = v;
+    if (v.impact > BLOW.driver) this.race.throwRider(r);
+    // The wheels come off one after the other, and not all at once as in a wreck on the road.
+    const left = (v.kind === 'bike' ? [0b0011, 0b1100] : [1, 2, 4, 8]).filter((w) => (lost & w) !== w);
+    v.lost = lost | (left.length ? left[(r.id + p.blows) % left.length] : 0);
   }
 }

@@ -1,18 +1,16 @@
 import * as THREE from 'three';
-import { BOX, chasmAt, cliffAt, LAND, ROAD, toWorld, type Chasm } from '../sim/chasm';
+import { BOX, chasmAt, cliffAt, LAND, stonesOf, toWorld, type Chasm } from '../sim/chasm';
 import type { MapId } from '../sim/maps';
 import { lerp, smoothstep } from '../sim/noise';
-import { STONES } from '../sim/plunge';
 import { ROCK_VARIANTS } from '../sim/props';
 import type { Track } from '../sim/track';
-import { Kit } from './kit';
 import { boulderGeometry, rockMaterial, type Stone, withLight } from './rock';
 
-/** Every map has the cliff out of its own stone. With it goes the colour of the dust, and how high the land is around the map, where that is not as high as the cliff. On a dark map the stone is lighter, or nobody would see the cars in front of it. */
+/** Every map that goes one way has the cliff out of its own stone. With it goes the colour of the dust, and how high the land is around the map, where that is not as high as the cliff. On a dark map the stone is lighter, or nobody would see the cars in front of it. */
 const LOOKS: Partial<Record<MapId, [stone: Stone, dust: string, floor?: number, light?: number]>> = {
-  canyon: ['sand', '#dcae7c', -13], snowpark: ['snow', '#e8eef2'], cauldron: ['basalt', '#6b625c', undefined, 2.4], jungle: ['damp', '#a08a66'],
-  stormcoast: ['wet', '#8d8a84', -5, 1.9], carnival: ['wet', '#8d8794', undefined, 2.2], runaway: ['mesa', '#d99a68'],
-  turini: ['wet', '#a9abae', undefined, 1.4], vargasen: ['snow', '#f4f8fc'], dunesea: ['sand', '#ecca94'],
+  snowpark: ['snow', '#e8eef2'],
+  stormcoast: ['wet', '#8d8a84', -5, 1.9],
+  turini: ['snow', '#a9abae'], vargasen: ['snow', '#f4f8fc'], dunesea: ['sand', '#ecca94'],
 };
 const USUAL: [Stone, string] = ['sand', '#dcae7c'];
 export const dustOf = (id: MapId): string => (LOOKS[id] ?? USUAL)[1];
@@ -60,7 +58,7 @@ function sheet(light: number, from: [number, number], to: [number, number], cell
   return g;
 }
 
-/** The cliff behind the finish line, and the land around it that lies outside of the map. Nothing of it moves. */
+/** The cliff at the end of the road, and the land around it that lies outside of the map. Nothing of it moves. */
 export function buildGorge(id: MapId, track: Track, c: Chasm, phone: boolean): THREE.Group {
   const group = new THREE.Group();
   group.position.copy(c.at as THREE.Vector3);
@@ -98,7 +96,7 @@ export function buildGorge(id: MapId, track: Track, c: Chasm, phone: boolean): T
     group.add(mesh);
   }
   for (let v = 0; v < ROCK_VARIANTS; v++) {
-    const list = STONES.filter((s) => s.variant === v);
+    const list = stonesOf(track).filter((s) => s.variant === v);
     if (!list.length) continue;
     const mesh = new THREE.InstancedMesh(withLight(boulderGeometry(v, phone), list.flatMap(() => [light, light * 0.9])), rockMaterial(1, false, stone), list.length);
     list.forEach((s, i) => mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y, s.z), new THREE.Quaternion(s.turn.x, s.turn.y, s.turn.z, s.turn.w), new THREE.Vector3(s.size, s.size, s.size))));
@@ -107,52 +105,9 @@ export function buildGorge(id: MapId, track: Track, c: Chasm, phone: boolean): T
     mesh.computeBoundingSphere();
     group.add(mesh);
   }
-  // Posts on both sides of the road to the edge, where no other road is, and what is left of a fence at its end.
-  const k = new Kit();
-  let last = -9;
-  c.way.forEach((s) => {
-    if (s.d - last < 9 || s.d > c.long - 2) return;
-    const [dx, dz] = [Math.cos(s.yaw), -Math.sin(s.yaw)];
-    for (const side of [-1, 1]) {
-      const [a, b] = [s.x + dx * side * (ROAD + 0.8), s.z + dz * side * (ROAD + 0.8)];
-      const [x, z] = toWorld(c, a, b);
-      if (out(x, z) < 0 && !clearAt(track, x, z)) continue;
-      const y = out(x, z) < 0 ? track.heightAt(x, z) - c.at.y : s.y;
-      k.box([0.24, 1.3, 0.24], [a, y + 0.5, b], Math.round(s.d / 9) % 2 ? '#e8352c' : '#fbf6ec', 'matte', [0, s.yaw, side * 0.04], 0.03);
-    }
-    last = s.d;
-  });
-  for (const side of [-1, 1]) k.box([2.6, 0.24, 0.16], [side * ROAD * 0.92, 0.95, -0.7], '#e8352c', 'matte', [0, side * 0.4, side * 0.4], 0.03);
-  group.add(k.build());
   group.traverse((o) => {
     o.updateMatrix();
     o.matrixAutoUpdate = false;
   });
   return group;
 }
-
-/** Whether a place is clear of every road that people race on. */
-export const clearAt = (track: Track, x: number, z: number, by = 1): boolean => track.routes.every((r) => r.samples.every((p) => !p.solid || Math.hypot(p.x - x, p.z - z) > p.half + by));
-
-/** A bar across the road to the edge. It is down until somebody is on their last lap, so that nobody takes the wrong road before. */
-export function buildBar(track: Track, c: Chasm): THREE.Group | null {
-  const at = c.way.find((s) => [-1, 0, 1].every((i) => {
-    const [x, z] = toWorld(c, s.x + Math.cos(s.yaw) * i * ROAD, s.z - Math.sin(s.yaw) * i * ROAD);
-    return clearAt(track, x, z, 2);
-  }));
-  if (!at || !track.round) return null;
-  const k = new Kit();
-  const n = 9;
-  for (let i = 0; i < n; i++) k.box([(ROAD * 2 + 2) / n, 0.5, 0.16], [((i + 0.5) / n * 2 - 1) * (ROAD + 1), 1.15, 0], i % 2 ? '#fbf6ec' : '#e8352c', 'matte', [0, 0, 0], 0.02);
-  for (const x of [-ROAD - 1, 0, ROAD + 1]) k.box([0.3, 1.7, 0.3], [x, 0.7, 0.2], '#3a3a3c', 'matte', [0, 0, 0], 0.03);
-  const bar = k.build();
-  const [x, z] = toWorld(c, at.x, at.z);
-  bar.position.set(x, track.heightAt(x, z), z);
-  bar.rotation.y = c.yaw + at.yaw;
-  return bar;
-}
-
-export const posed = (c: Chasm): { place: (p: THREE.Vector3) => THREE.Vector3; turn: THREE.Quaternion } => {
-  const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw);
-  return { turn, place: (p) => p.applyQuaternion(turn).add(c.at as THREE.Vector3) };
-};

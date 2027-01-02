@@ -487,7 +487,7 @@ export class Bots {
     if (short) limit = Math.max(limit, Math.min(leap.need, danger, this.pace(r, hold, speed, leap.far) * r.skill));
     if (waits) limit = Math.min(limit, waits.most);
     // Behind the finish they roll on slowly, but a jump needs a run-up.
-    if (r.finishedAt !== null && !leap) limit = Math.min(limit, 22);
+    if (r.finishedAt !== null && !leap && !this.race.cliff) limit = Math.min(limit, 22);
     // Whoever takes it easy does not go flat out on a straight either.
     if (effort < 1 && !short) limit = Math.min(limit, v.spec.vmax * effort * 1.02);
     if (this.race.pits?.busy(r)) limit = Math.min(limit, PIT.top);
