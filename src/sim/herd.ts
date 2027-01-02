@@ -1,6 +1,7 @@
-import { between } from './cast';
+import { between, type Bite } from './cast';
 import { tideAt } from './arena';
 import type { Infected } from './infected';
+import { habitsOf, type Habits } from './habits';
 import { clamp } from './noise';
 import { Pilot, type Goal, type Mind as Base } from './pilot';
 import type { Race, Racer } from './race';
@@ -13,8 +14,8 @@ interface Mind extends Base {
   until: number;
   /** How fast they want to drive at most, in m/s. */
   pace: number;
-  /** How well they do this, from 0 to 1. It is their cunning, and in an easy game they have little of it. Nobody would have fun with twelve perfect drivers. */
-  wits: number;
+  /** Somebody infected is so near that they flee as fast as they can. */
+  scared: boolean;
 }
 
 /** Somebody healthy flees from everybody who can be with them in about `from` metres of driving. They are more afraid the more are infected. */
@@ -27,11 +28,19 @@ const CLOSING = { least: 8, more: 0.3 };
 const SEEN = 46;
 /** Bots know many places to flee to, and look at so many of them each time, and at one more for each two who are infected. */
 const LOOK = 8;
+/** Somebody infected heads others off up to `far` metres ahead of them, and counts on driving this fast, in m/s. */
+const CUT = { far: 60, pace: 26 };
+/** How well they play on the easiest level and in carnage, from 0 to 1. */
+const WITS = { easy: 0.2, carnage: 0.9 };
 /** A bomb is for somebody who is right behind, and not more often than this, in seconds. */
 const BOMB = 6;
 
 /** Drives the bots in infected. The healthy ones keep away from the others, and the infected ones hunt. */
 export class Herd extends Pilot<Mind> {
+  /** How each of them plays once they are infected. */
+  readonly hunting: Habits[] = [];
+  /** The level of everybody healthy, when it is not that of the game. The training lets them play as well as a person. */
+  prey: Bite | null = null;
   private readonly havens: [number, number][];
   /** The ways to them that they still have to learn, dry ones and others. */
   private readonly unknown: [x: number, z: number, dry: boolean][];
@@ -39,9 +48,36 @@ export class Herd extends Pilot<Mind> {
   private learnt = -Infinity;
 
   constructor(race: Race, private readonly plague: Infected, rand: () => number) {
-    super(race, plague, rand, (r, mind) => ({ ...mind, to: null, after: null, until: -9, pace: 60, wits: between(race.bite, 0.35 * (r.mind?.sly ?? 0.5), 0.25 + 0.65 * (r.mind?.sly ?? 0.5)) }));
+    super(race, plague, rand, (_, mind) => ({ ...mind, to: null, after: null, until: -9, pace: 60, scared: false }));
+    this.learn();
     this.havens = plague.spots;
     this.unknown = [false, true].flatMap((dry) => this.havens.map(([x, z]): [number, number, boolean] => [x, z, dry]));
+  }
+
+  /** Gives everybody the habits of their vehicle on both sides. Here nobody has a character, because all that counts is to catch or to get away. */
+  learn(): void {
+    const { race, prey } = this;
+    for (const r of race.racers) {
+      this.hunting[r.id] = habitsOf('infected', race.bite, r.vehicle.kind, 'hunting');
+      this.habits[r.id] = habitsOf('infected', prey ?? race.bite, r.vehicle.kind, 'hunted');
+    }
+  }
+
+  protected override bite(r: Racer): Bite {
+    return (!this.plague.sick(r) && this.prey) || this.race.bite;
+  }
+
+  /** How well they do this, from 0 to 1. In an easy game that is not well. Nobody would have fun with twelve perfect drivers. */
+  private wits(r: Racer): number {
+    return between(this.bite(r), WITS.easy, WITS.carnage);
+  }
+
+  protected override own(r: Racer): Habits {
+    return (this.plague.sick(r) ? this.hunting : this.habits)[r.id];
+  }
+
+  protected override rushes(r: Racer): boolean {
+    return this.plague.sick(r) || this.minds[r.id].scared;
   }
 
   moved(r: Racer): void {
@@ -81,7 +117,7 @@ export class Herd extends Pilot<Mind> {
     super.think(r);
     const mind = this.minds[r.id];
     const { prey, pace } = mind;
-    const own = this.habits[r.id];
+    const own = this.own(r);
     mind.most = Math.min(mind.most, prey ? prey.vehicle.speed + CLOSING.least * own.closing + CLOSING.more * own.closes * this.far(r, prey.vehicle.pos) : pace);
   }
 
@@ -89,10 +125,11 @@ export class Herd extends Pilot<Mind> {
     const { nav } = this.plague;
     const { pos, fwd } = r.vehicle;
     const mind = this.minds[r.id];
-    const like = this.habits[r.id];
+    const like = this.own(r);
     const foes = this.foes(r).slice(0, 5);
     const sick = this.race.racers.length - this.plague.healthy;
     const scared = !!foes.length && foes[0].far < (AFRAID.from + AFRAID.more * sick) * like.afraid;
+    mind.scared = scared;
     const there = !mind.to || Math.hypot(mind.to[0] - pos.x, mind.to[1] - pos.z) < 24;
     if (there || this.race.time > mind.until) {
       let most = -Infinity;
@@ -117,10 +154,10 @@ export class Herd extends Pilot<Mind> {
         });
         const [first, second] = nav.path(way, pos.x, pos.z, 12).slice(-1).map(([u, v]) => [u - pos.x, v - pos.z])[0] ?? [0, 0];
         const turn = 1 - (first * fwd.x + second * fwd.z) / (Math.hypot(first, second) || 1);
-        const worth = least - past * 0.6 * like.past - turn * 14 * like.round + Math.min(own, 60) * 0.15 + (i ? 0 : 12) + this.rand() * (26 - 20 * mind.wits);
+        const worth = least - past * 0.6 * like.past - turn * 14 * like.round + Math.min(own, 60) * 0.15 + (i ? 0 : 12) + this.rand() * (26 - 20 * this.wits(r));
         if (worth > most) [most, mind.to] = [worth, [x, z]];
       }
-      mind.until = this.race.time + (scared ? 0.7 * like.again + 0.8 * (1 - mind.wits) + 3 * this.careless : 3);
+      mind.until = this.race.time + (scared ? 0.7 * like.again + 0.8 * (1 - this.wits(r)) + 3 * this.careless : 3);
     }
     const [x, z] = mind.to ?? [pos.x, pos.z];
     // Nobody hurries while nobody is near.
@@ -133,6 +170,7 @@ export class Herd extends Pilot<Mind> {
     const { race } = this;
     const { pos } = r.vehicle;
     const mind = this.minds[r.id];
+    const like = this.own(r);
     mind.pace = 60;
     if (!mind.after || this.plague.sick(mind.after) || !this.there(mind.after) || race.time > mind.until) {
       let least = Infinity;
@@ -144,7 +182,7 @@ export class Herd extends Pilot<Mind> {
         // The others who are after the same one count, so that they spread out.
         const others = race.racers.filter((q) => q !== r && q.bot && this.plague.sick(q) && this.minds[q.id].after === o).length;
         // Somebody may stand where no way leads, such as close to a wall, and is not safe there.
-        const far = nav.costAt(way, ...nav.nearest(o.vehicle.pos.x, o.vehicle.pos.z)) * (o === old ? 0.8 : 1) + others * 14 * this.habits[r.id].others + this.rand() * 8;
+        const far = nav.costAt(way, ...nav.nearest(o.vehicle.pos.x, o.vehicle.pos.z)) * (o === old ? 0.8 : 1) + others * 14 * like.others + this.rand() * 8;
         if (far < least) [least, mind.after] = [far, o];
       }
       mind.until = race.time + 2 + this.rand();
@@ -157,11 +195,27 @@ export class Herd extends Pilot<Mind> {
     const near = this.corner(r, mind.after);
     if (near) return near;
     // They head for where the other one will be. Somebody who hunts alone does it as well as they can.
-    const wits = this.plague.healthy === race.racers.length - 1 ? 1 : mind.wits;
+    const wits = this.plague.healthy === race.racers.length - 1 ? 1 : this.wits(r);
     const { pos: q, body } = mind.after.vehicle;
     const vel = body.linvel();
-    const t = clamp(this.far(r, q) / 45, 0, 1.6) * this.habits[r.id].meet * (0.5 + 0.5 * wits);
-    const [x, z] = nav.nearest(q.x + vel.x * t, q.z + vel.z * t);
+    const t = clamp(this.far(r, q) / 45, 0, 1.6) * like.meet * (0.5 + 0.5 * wits);
+    const lead = [vel.x * t, vel.z * t];
+    // The first place on the line that the other one drives along where they are no later. They mix that with the guess above.
+    const pace = Math.hypot(vel.x, vel.z);
+    const cut = clamp(0.5 * like.cut * wits, 0, 1);
+    if (pace > 4 && cut > 0.05) {
+      const own = nav.to(pos.x, pos.z, dry);
+      let far = 0;
+      for (let d = 6; d <= CUT.far; d += 6) {
+        const [a, b] = [q.x + (vel.x / pace) * d, q.z + (vel.z / pace) * d];
+        if (!nav.good(a, b)) break;
+        far = d;
+        if (nav.costAt(own, a, b) / CUT.pace <= d / pace) break;
+      }
+      lead[0] += ((vel.x / pace) * far - lead[0]) * cut;
+      lead[1] += ((vel.z / pace) * far - lead[1]) * cut;
+    }
+    const [x, z] = nav.nearest(q.x + lead[0], q.z + lead[1]);
     return { x, z, way: nav.to(x, z, dry), most: 60, who: mind.after };
   }
 
@@ -176,6 +230,11 @@ export class Herd extends Pilot<Mind> {
     return { x: q.x, z: q.z, way: null, most: 12 };
   }
 
+  /** A touch is enough, so nobody has to be pushed anywhere. */
+  protected override push(): [x: number, z: number] {
+    return [0, 0];
+  }
+
   protected hunt(r: Racer): Racer | null {
     if (!this.plague.sick(r)) return null;
     const { pos, fwd } = r.vehicle;
@@ -187,7 +246,7 @@ export class Herd extends Pilot<Mind> {
       const far = Math.hypot(dx, dz);
       const ahead = dx * fwd.x + dz * fwd.z;
       const side = Math.abs(dx * -fwd.z + dz * fwd.x);
-      if (far > SEEN * this.habits[r.id].seen || ahead < 0 || side > 6 + ahead || Math.abs(q.y - pos.y) > 6 || far + side >= least) continue;
+      if (far > SEEN * this.own(r).seen || ahead < 0 || side > 6 + ahead || Math.abs(q.y - pos.y) > 6 || far + side >= least) continue;
       if (this.plague.nav.clear(pos.x, pos.z, q.x, q.z, 2.5)) [best, least] = [o, far + side];
     }
     return best;
@@ -196,11 +255,11 @@ export class Herd extends Pilot<Mind> {
   protected shy(r: Racer, o: Racer, ahead: number, off: number): number {
     if (this.plague.sick(r) || !this.there(o)) return 0;
     const { speed } = r.vehicle;
-    if (ahead < -2 || ahead > (10 + speed * 0.9) * this.habits[r.id].swerve || Math.abs(off) > 9) return 0;
-    return (off > 0 ? -0.55 : 0.55) * (1 - Math.abs(off) / 12) * this.habits[r.id].shy * (1 - this.careless);
+    if (ahead < -2 || ahead > (10 + speed * 0.9) * this.own(r).swerve || Math.abs(off) > 9) return 0;
+    return (off > 0 ? -0.55 : 0.55) * (1 - Math.abs(off) / 12) * this.own(r).shy * (1 - this.careless);
   }
 
   protected bombs(r: Racer): boolean {
-    return !this.plague.sick(r) && r.dropped > (BOMB + 6 * (1 - this.minds[r.id].wits)) * this.habits[r.id].bomb && r.vehicle.speed > 8 && this.chased(r);
+    return !this.plague.sick(r) && r.dropped > (BOMB + 6 * (1 - this.wits(r))) * this.own(r).bomb && r.vehicle.speed > 8 && this.chased(r);
   }
 }

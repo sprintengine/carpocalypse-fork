@@ -714,7 +714,7 @@ export class Moves {
    * Whether this is a good moment for a bot to use its move. `clear` says whether the way ahead is straight and free for so
    * many metres, and `prey` is whoever the bot is after. The bot then only has to set `controls.move`.
    */
-  wise(r: Racer, clear: (metres: number, landing?: boolean) => boolean, prey?: Racer | null): boolean {
+  wise(r: Racer, clear: (metres: number, landing?: boolean) => boolean, prey?: Racer | null, hop = 1): boolean {
     if (!this.ready(r)) return false;
     // They look a few times a second, and not all in the same step.
     const { time, racers, world, bite } = this.race;
@@ -723,7 +723,9 @@ export class Moves {
     if ((Math.floor(time / 5) + r.id) % 3 > STEPS[bite]) return false;
     const { pos, fwd, speed, kind, grounded } = r.vehicle;
     const move = moveOf(r);
-    const mercy = r.fury || this.race.rules?.marked === r ? MERCY.fury : lerp(MERCY.plain, MERCY.sly, r.mind?.sly ?? 0.4) * between(bite, 1.5, 1);
+    // In infected nobody has a character.
+    const sly = this.race.infected ? 0.5 : r.mind?.sly;
+    const mercy = r.fury || this.race.rules?.marked === r ? MERCY.fury : lerp(MERCY.plain, MERCY.sly, sly ?? 0.4) * between(bite, 1.5, 1);
     // In a race the bots would only hold each other up, so they keep it for whoever made them furious and for a few rivals. It makes no difference who of those is a person.
     const rival = (o: Racer): boolean => bite === 'easy' || !!this.race.rules || r.fury?.at === o.id || (o.id + r.id) % RIVALS === 0;
     const fair = (o: Racer): boolean => rival(o) && time - (this.struckAt[o.id] ?? -99) > mercy && !this.chased(o);
@@ -744,13 +746,17 @@ export class Moves {
     });
     if (kind === 'bike') {
       // A cunning one also jumps over what others have left on the road.
-      const trap = (r.mind?.sly ?? 0) > CUNNING && [...this.race.bombs.list, ...this.flames.filter((f) => f.owner !== r.id), ...this.pools].some((b) => {
+      const trap = (sly ?? 0) > CUNNING && [...this.race.bombs.list, ...this.flames.filter((f) => f.owner !== r.id), ...this.pools].some((b) => {
         const way = sub(b.pos, pos);
         const ahead = way.x * fwd.x + way.z * fwd.z;
         return ahead > speed * 0.2 && ahead < speed * 0.6 && Math.abs(way.x * -fwd.z + way.z * fwd.x) < 1.6 && Math.abs(way.y) < 3;
       });
       // A hop is worth more than a missile in the back, even just before a bend.
       if (this.missiles.some((m) => m.at === r.id && len(sub(m.pos, pos)) < 30)) return clear((speed + HOP.forward) * (move === 'glide' ? 3 : 1.7), true);
+      const { infected } = this.race;
+      // Somebody infected wants to touch them and not to fly over them, but the burst brings them closer.
+      if (infected?.sick(r)) return (trap || near(20, 45, 4, (o) => o === prey)) && clear(speed * 2.4, true);
+      if (infected && near(-13 * hop, -1, 4) && clear(speed * (move === 'glide' ? 3.6 : 2.4), true)) return true;
       return (trap || near(4, move === 'glide' ? 34 : 16, 3)) && clear(speed * (move === 'glide' ? 3.6 : 2.4), true);
     }
     if (move === 'barrels') return near(-32, -9, 4, (o) => rival(o) && fair(o));
