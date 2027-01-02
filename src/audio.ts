@@ -169,6 +169,37 @@ function thunder(rate: number, close: boolean): Float32Array {
   return wave;
 }
 
+/** A horn that rises and falls twice. It warns of a crane. */
+function siren(rate: number): Float32Array {
+  const wave = new Float32Array(Math.ceil(rate * 2.4));
+  let turn = 0;
+  for (let i = 0; i < wave.length; i++) {
+    const t = i / rate;
+    const beat = (t % 1.2) / 1.2;
+    turn += (390 + 170 * Math.sin(Math.PI * Math.min(1, beat * 1.25))) / rate;
+    const body = Math.tanh(2.4 * Math.sin(turn * 6.283) + 1.1 * Math.sin(turn * 12.566 + 0.4));
+    wave[i] = body * 0.3 * Math.min(1, beat * 18, Math.max(0, (0.86 - beat) * 9));
+  }
+  return wave;
+}
+/** The motors of a crane: they start with a jerk, hum higher and higher, and the ropes groan. */
+function motors(rate: number): Float32Array {
+  const long = 6.6;
+  const wave = new Float32Array(Math.ceil(rate * long));
+  let [turn, low] = [0, 0];
+  for (let i = 0; i < wave.length; i++) {
+    const t = i / rate;
+    // Up, across, and down again, as in cranes.ts.
+    const tone = t < 1.9 ? 70 + 75 * Math.min(1, t) : t < 4.6 ? 118 : 118 - 34 * Math.min(1, t - 4.6);
+    turn += tone / rate;
+    low += (Math.random() * 2 - 1 - low) * 0.05;
+    const hum = Math.sin(turn * 6.283) * 0.5 + Math.sin(turn * 18.85 + 0.6) * 0.28 + Math.sin(turn * 75.4) * 0.07;
+    const groan = Math.sin(t * 6.283 * (210 + 40 * Math.sin(t * 2.1)) + low * 8) * Math.max(0, Math.sin(t * 3.7) * Math.sin(t * 1.3)) * 0.12;
+    wave[i] = (hum * 0.3 + low * 0.5 + groan) * Math.min(1, t * 7, (long - t) * 3);
+  }
+  return wave;
+}
+
 /** What goes round without a recording. */
 const OWN: Record<string, (rate: number) => Float32Array> = { crackle, rims };
 
@@ -640,6 +671,19 @@ export class Sound {
   }
   shatter(near: number): void {
     this.made('glass', near * 0.55, 0.9 + Math.random() * 0.2, shards);
+  }
+  /** A crane warns everybody, lifts a container, and sets it down. */
+  siren(near: number): void {
+    this.made('siren', near * 0.5, 1, siren);
+  }
+  hoist(near: number): void {
+    this.shot('knock', near * 0.7, 0.55);
+    this.made('motors', near * 0.6, 1, motors);
+  }
+  setDown(near: number): void {
+    this.shot('thump', near, 0.42);
+    this.shot('crash', near * 0.55, 0.5);
+    this.made('bell', near * 0.2, 0.38, bell);
   }
   clang(near: number): void {
     this.shot('knock', near * 0.5, 0.75 + Math.random() * 0.5);

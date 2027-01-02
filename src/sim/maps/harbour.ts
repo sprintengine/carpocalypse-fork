@@ -52,11 +52,11 @@ export const GANGWAYS = [-70, -8, 70] as const;
 export const gangwayAt = (z: number): number => 6.5 + 6 * smoothstep(3.5, 8, abs(z - MIDWAY));
 /** The middle between the quay and the ship. */
 export const MIDWAY = 92;
+/** Half the width of the ship, which gets narrower towards its bow. */
+export const beamAt = (x: number): number => SHIP.half * (1 - 0.62 * smoothstep(SHIP.to - SHIP.taper, SHIP.to, x) ** 1.5);
 /** How far a place is from the edge of whatever can be driven on. It is below zero on it. */
 function off(x: number, z: number): number {
-  // The ship gets narrower towards its bow.
-  const narrow = SHIP.half * (1 - 0.62 * smoothstep(SHIP.to - SHIP.taper, SHIP.to, x) ** 1.5);
-  const ship = max(abs(z - SHIP.z) - narrow, SHIP.from - x, x - SHIP.to);
+  const ship = max(abs(z - SHIP.z) - beamAt(x), SHIP.from - x, x - SHIP.to);
   const gang = max(min(...GANGWAYS.map((g) => abs(x - g))) - gangwayAt(z), EDGE.quay - 2 - z, z - SHIP.z);
   return min(z - EDGE.quay, ship, gang);
 }
@@ -117,9 +117,9 @@ const rim: Block[] = [
   ...[-1, 1].map((s): Block => ({ x: s * (EDGE.x + 0.6), z: (EDGE.north + HALF[1]) / 2, y: GROUND + 30, yaw: PI / 2, size: [(HALF[1] - EDGE.north) / 2, 34, 0.6], look: 'cliff' })),
   { x: 0, z: EDGE.north - 0.6, y: GROUND + 30, yaw: 0, size: [EDGE.x + 1, 34, 0.6], look: 'cliff' },
 ];
-/** The rail of the ship, as pieces along its edge. It is open at the gangways, and somebody in a hurry can jump off the deck at the stern. */
+/** The rail of the ship, as pieces along its edge. It is open at the gangways, and somebody in a hurry can jump off the deck at the stern. At the bow the house of the crew begins behind it. */
 export const RAIL: [ax: number, az: number, bx: number, bz: number][] = [
-  [-106, 135.4, 84, 135.4], [84, 135.4, 98, 131.6], [98, 131.6, 109, 125.4], [84, 100.6, 98, 104.4], [98, 104.4, 109, 110.6],
+  [-106, 135.4, 84, 135.4], [84, 135.4, 98, 131.6], [98, 131.6, 109, 125.4], [84, 100.6, 98, 104.4], [98, 104.4, 109, 110.6], [109, 110.6, 109, 125.4],
   [-56, 100.6, -22, 100.6], [6, 100.6, 56, 100.6], [-106, 100.6, -84, 100.6],
 ];
 const rail: Block[] = RAIL.map(([a, b, c, d]) => ({ x: (a + c) / 2, z: (b + d) / 2, y: GROUND + 0.9, yaw: Math.atan2(-(d - b), c - a), size: [hypot(c - a, d - b) / 2, 1.5, 0.3], look: 'metal' }));
