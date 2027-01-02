@@ -71,6 +71,8 @@ export const JUMPS: Jump[] = [
   // The coaster of the fair and its cannon. Both land on a bridge again.
   { name: 'Carnival coaster', z: -446, more: { deck: [214, 262] }, gap: { d: 230, length: 18, ramp: 16, rise: 1.8, deep: 0 }, path: [[0, 0], [125, 12.4], [230, 12.4], [248, 8.4], [268, 4.4], [300, 0]], from: 130, half: 6.5 },
   { name: 'Carnival cannon', z: -474, more: { deck: [214, 258] }, gap: { d: 230, length: 13, ramp: 12, rise: 1.4, deep: 0 }, path: [[0, 0], [125, 9.4], [206, 9.4], [230, 10.2], [243, 7.9], [264, 5.2], [300, 0]], from: 130, half: 5.5 },
+  // Killard Point has five or six like this over cracks in the rock.
+  { name: 'Killard crack', z: -502, more: {}, gap: { d: 150, length: 12, ramp: 16, rise: 1.7, deep: 3.5 } },
   // The three high roads of Scrapyard City end alike.
   { name: 'Scrapyard high road', z: -530, more: {}, gap: { d: 230, length: 26, ramp: 16, rise: 1.6, deep: 0 }, path: [[0, 0], [125, 6.9], [230, 6.9], [256, 0.7], [276, 0]], from: 130, half: 5.5 },
   // Runaway Train. People land lower than they left on all of these, and more than 16 metres lower below the mesa.
