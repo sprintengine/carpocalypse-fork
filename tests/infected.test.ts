@@ -99,6 +99,9 @@ test('the longer nobody is caught, the faster the infected get, and a catch ends
   expect(game.hunger).toBe(1);
   expect(first.vehicle.boost).toBeGreaterThan(boost + OUTBREAK.hunger.most * 0.9);
   expect(race.racers[1].vehicle.boost).toBe(1);
+  // Realistic cars have power to spare, so they need tyres that hold better as well.
+  expect(first.vehicle.holds).toBe(first.vehicle.boost);
+  expect(race.racers[1].vehicle.holds).toBe(1);
   put(0, x, z);
   put(1, x + 2.4, z);
   run(0.2);

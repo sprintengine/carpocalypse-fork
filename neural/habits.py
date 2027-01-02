@@ -9,19 +9,12 @@ for f in glob.glob(f'{folder}/data/*.jsonl'):
         except ValueError: pass  # Somebody is still writing it.
 keys = json.load(open(f'{folder}/keys.json'))
 m = np.array(json.load(open(f'{folder}/middle.json')))
-if mode == 'infected':
-    X = np.array([r['x'] for r in R]); y = np.array([r['y'] for r in R], float)
-    who = [r['map'] + r['kind'] for r in R]
-    for w in set(who):
-        k = np.array([q == w for q in who]); y[k] -= y[k].mean()
-    F = np.hstack([X, X ** 2])
-else:
-    a, b = np.array([r['x'][0] for r in R]), np.array([r['x'][1] for r in R])
-    d = lambda k: np.array([r[k][0] - r[k][1] for r in R], float)
-    y = d('score') / (30 if mode == 'hill' else 1) + d('broke') * 0.02
-    F = np.hstack([a - b, a ** 2 - b ** 2])
+a, b = np.array([r['x'][0] for r in R]), np.array([r['x'][1] for r in R])
+d = lambda k: np.array([r[k][0] - r[k][1] for r in R], float)
+y = d('score') / (30 if mode == 'hill' else 1) + d('broke') * 0.02
+F = np.hstack([a - b, a ** 2 - b ** 2])
 n = len(m)
-mid = F.mean(0) if mode == 'infected' else np.zeros(2 * n); s = F.std(0); Z = (F - mid) / s
+s = F.std(0); Z = F / s
 # What nobody knows yet counts as nothing. The noise says how sure one can be.
 noise = y.var(); prior = noise * 0.0025
 A = Z.T @ Z / noise + np.eye(2 * n) / prior
