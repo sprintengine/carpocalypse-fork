@@ -40,8 +40,12 @@ export function openBook(place: string): Book {
   const scores = new Scores((sql, ...values) => db.prepare(sql).all(...values));
   const save = (o: Outcome): void => {
     try {
+      // All of it at once, because every write on its own would wait for the disk.
+      db.exec('BEGIN');
       scores.save(o, Date.now());
+      db.exec('COMMIT');
     } catch (e) {
+      if (db.isTransaction) db.exec('ROLLBACK');
       // A full disk must not take the race down with it.
       console.error('The end of a race got lost', e);
     }

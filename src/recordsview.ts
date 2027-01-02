@@ -4,7 +4,7 @@ import { paint, piece } from './card';
 import { Graph, ticksOf, type Plot } from './graph';
 import { addressOf, ENOUGH, ORDERS, sameAs, SPANS, TIMED, type Line, type Order, type Rank } from './net/score';
 import { isNamed } from './net/tally';
-import { curve, favourite, groups, LAST, METRICS, only, ownRaces, sum, type Filter, type Metric, type Sum } from './records';
+import { curve, daily, favourite, groups, LAST, METRICS, only, ownRaces, sum, type Filter, type Metric, type Sum } from './records';
 import { CAST } from './sim/cast';
 import { isRallyCar } from './sim/rallycars';
 import { MAP_IDS, MAPS, mapsFor, MODES, type MapId, type Mode } from './sim/maps';
@@ -379,7 +379,7 @@ export class RecordsScreen {
       b.disabled = m === 'time' && !timed;
       return b;
     }));
-    const some = metric === 'time' ? lines.filter((l) => l.mode === timed!.mode && l.map === timed!.map) : lines;
+    const some = metric === 'time' ? lines.filter((l) => l.mode === timed!.mode && l.map === timed!.map) : bots ? daily(lines) : lines;
     const points = curve(some, metric);
     const label = metric === 'time' ? SAYS.graphOf.time(mapOf(timed!.map)) : SAYS.graphOf[metric](LAST, bots);
     const dots = points.map(({ line: l, y, own }) => ({

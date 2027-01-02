@@ -80,7 +80,7 @@ export class Graph {
       const i = many < 2 ? dots.length - 1 : Math.round((k * (dots.length - 1)) / (many - 1));
       if (dots[i].on === was) continue;
       was = dots[i].on;
-      const text = svg('text', { x: px(i), y: h - 6, 'text-anchor': dots.length < 2 ? 'middle' : k === 0 ? 'start' : i === dots.length - 1 ? 'end' : 'middle' });
+      const text = svg('text', { x: px(i), y: h - 6, 'text-anchor': dots.length < 2 ? 'middle' : i === dots.length - 1 ? 'end' : k === 0 ? 'start' : 'middle' });
       text.textContent = was;
       s.append(text);
     }

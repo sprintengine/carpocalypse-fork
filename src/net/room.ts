@@ -480,6 +480,7 @@ export class Room {
     // What a bot has done so far is not theirs, or they would be paid for it.
     if (this.had.get(p.token) !== id) (race.teams ?? race.bounty ?? heistOf(race))?.anew(id);
     this.had.set(p.token, id);
+    this.held.add(id);
     Object.assign(p, { id, ready: false, holds: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
     while (this.names.length <= id) this.names.push('');
     while (this.faces.length <= id) this.faces.push('');
@@ -536,6 +537,8 @@ export class Room {
   private late: number[] = [];
   /** Which racer each of them has had in this race, by token. */
   private readonly had = new Map<string, number>();
+  /** Every racer that was ever with a person. In a game of teams somebody can have had more than one. */
+  private readonly held = new Set<number>();
 
   /** The connection has gone. They keep their place for a while, in case it comes back. */
   lost(token: string, send: Send): void {
@@ -769,6 +772,7 @@ export class Room {
     this.gears = grid.map((p, i) => gearIn(p, this.kinds[i]));
     this.late = [];
     this.had.clear();
+    this.held.clear();
     this.drove.clear();
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode, this.sides, this.gears);
     this.race.harm = this.rule === 'full';
@@ -784,6 +788,7 @@ export class Room {
       // Something from the race before may still be on its way, and a new spell keeps it from counting in this one.
       Object.assign(p, { id, spell: (p.spell + 1) % 256, heardAt: this.last, stamp: 0, stampAt: this.last, mine: null });
       this.had.set(p.token, id);
+      this.held.add(id);
       this.race!.racers[id].remote = true;
       this.begin(p);
     });
@@ -1004,7 +1009,7 @@ export class Room {
     if (!race || !onScore || !this.drove.size) return;
     // Whoever is still on the way has a place as well, but no time.
     for (const p of this.players) if (p.id >= 0 && !this.drove.has(p.id)) this.drove.set(p.id, p.send && this.now() - p.heardAt < GONE ? p.name : '');
-    const o = outcomeOf(race, this.map, this.mode, this.drove, new Set(this.had.values()));
+    const o = outcomeOf(race, this.map, this.mode, this.drove, this.held);
     if (o.scores.length) onScore(o);
   }
 

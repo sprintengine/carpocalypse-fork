@@ -19,7 +19,7 @@ function open(): { save: (o: Outcome, at?: number) => void; ranks: (q: string, n
   return { save: (o, at = NOW) => scores.save(o, at), ranks: (q, now) => (ask(q, now) as { ranks: Rank[] }).ranks, lines: (q) => ask(q) as { name: string; lines: Line[] } };
 }
 const score = (name: string, place: number, time: number | null, more: Partial<Score> = {}): Score => ({ name, bot: false, kind: 'jeep', place, won: place === 1, time, ...more });
-const race = (...scores: Score[]): Outcome => ({ mode: 'race', map: 'canyon', of: 20, scores });
+const race = (...scores: Score[]): Outcome => ({ id: crypto.randomUUID(), mode: 'race', map: 'canyon', of: 20, scores });
 
 test('the most wins lead, and capitals do not make somebody else of anybody', () => {
   const { save, ranks } = open();
@@ -147,4 +147,42 @@ test('a race that everybody has left is not written down, nor what a bot drove f
   quiet.run(8000, [0]);
   expect(quiet.got[0].scores.filter((s) => !s.bot).map((s) => s.name)).toEqual(['Max']);
   quiet.room.close();
+});
+
+test('a race that arrives twice counts once', () => {
+  const { save, ranks } = open();
+  const o = race(score('Max', 1, 100), score('Turbo Tina', 2, 101, { bot: true, kind: '' }));
+  save(o);
+  save(o, NOW + 5000);
+  expect(ranks('order=wins').map((r) => r.n)).toEqual([1, 1]);
+});
+
+test('whoever still drives when a convoy is decided has lost, and the bots as well', () => {
+  let now = 1000;
+  const got: Outcome[] = [];
+  const room = new Room('TEST', 'snowpark', () => now, undefined, false, undefined, 'convoy');
+  room.onScore = (o) => got.push(o);
+  const token = room.join(() => {}, 'jeep', undefined, () => 't', 'Max')!;
+  room.hear(token, { t: 'ready' });
+  const inside = room as unknown as { race: Race; players: { id: number; heardAt: number }[] };
+  const run = (ms: number): void => {
+    for (const end = now + ms; now < end && !got.length;) {
+      now += 50;
+      inside.players[0].heardAt = now;
+      room.tick();
+    }
+  };
+  run(7000);
+  const { race: on, players } = inside;
+  // Every other crew is down, and Max stands still.
+  const sides = on.crew!.side;
+  const mine = sides[players[0].id];
+  for (const r of on.racers) if (sides[r.id] !== mine) through(on, r.id);
+  run(40_000);
+  expect(on.rules?.over).toBe(true);
+  expect(got[0].scores).toHaveLength(on.racers.length);
+  expect(got[0].scores.find((s) => !s.bot)).toMatchObject({ name: 'Max', won: false });
+  // Only one crew wins, and all of it.
+  expect(got[0].scores.filter((s) => s.won)).toHaveLength(on.racers.filter((r) => sides[r.id] === 0).length);
+  room.close();
 });

@@ -31,8 +31,10 @@ const web = createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? '/', 'http://x');
     if (url.pathname === SCORES && book.answer && req.method === 'GET') {
+      // When this fails nothing has been sent yet, and it can still say so.
+      const body = JSON.stringify(book.answer(url.searchParams));
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': `max-age=${FRESH}`, 'x-content-type-options': 'nosniff' });
-      return void res.end(JSON.stringify(book.answer(url.searchParams)));
+      return void res.end(body);
     }
     const path = normalize(decodeURIComponent(url.pathname));
     const file = join(FILES, path === sep ? 'index.html' : path);

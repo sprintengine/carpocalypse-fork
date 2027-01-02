@@ -300,9 +300,28 @@ test('when Cloudflare is away the screen says so, and goes on once it is back', 
   expect(who()[0]).toBe('Max');
 });
 
+test('a late answer does not cover a newer one', async () => {
+  const { root, pick, rows } = await open();
+  const { fetch } = globalThis;
+  let late = (): void => {};
+  vi.stubGlobal('fetch', async (...of: Parameters<typeof fetch>) => {
+    const r = await fetch(...of);
+    if (String(of[0]).includes('kind=truck')) await new Promise<void>((go) => (late = go));
+    return r;
+  });
+  const truck = pick(SAYS.vehicle, TEXT.vehicles.truck.name);
+  await vi.waitFor(() => expect(root.querySelector('.waits')).not.toBeNull());
+  await pick(SAYS.vehicle, TEXT.vehicles.jeep.name);
+  late();
+  await truck;
+  await new Promise((go) => setTimeout(go, 50));
+  vi.stubGlobal('fetch', fetch);
+  expect(rows().map((r) => r[1])).toEqual(['Max']);
+});
+
 test('nobody outside can write anything down', async () => {
   const ctx = { waitUntil: () => {} };
-  const body = JSON.stringify({ mode: 'race', map: 'canyon', of: 20, scores: [{ name: 'Cheat', bot: false, kind: 'jeep', place: 1, won: true, time: 1 }] });
+  const body = JSON.stringify({ id: 'x', mode: 'race', map: 'canyon', of: 20, scores: [{ name: 'Cheat', bot: false, kind: 'jeep', place: 1, won: true, time: 1 }] });
   expect((await worker.default.fetch(new Request(`${GAME}/api/scores`, { method: 'POST', body }), env, ctx)).status).toBe(405);
   expect((await worker.default.fetch(new Request(`${GAME}/`, { method: 'POST', body }), env, ctx)).status).toBe(404);
   const page = await worker.default.fetch(new Request(GAME + addressOf({ ...queryFrom(new URLSearchParams()), name: 'Cheat' })), env, ctx);

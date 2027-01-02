@@ -17,7 +17,7 @@ export const isNamed = (name: string): boolean => !!name && !USUAL.has(sameAs(na
 export function scoreOf(race: Race, r: Racer, mode: Mode): Pick<Score, 'place' | 'won' | 'time' | 'kind'> {
   const first = race.teams ? race.teams.won === teamOf(r.id) : (race.crew && race.rules ? race.rules.paid(r) : r.place) === 1;
   // The room may end a race before anybody is there, and then whoever leads it has won nothing.
-  const won = first && r.finishedAt !== null;
+  const won = first && (r.finishedAt !== null || !!race.rules?.over);
   // Whoever took over a bot has not driven the whole way.
   const time = TIMED.includes(mode) && r.finishedAt !== null && !race.late.has(r.id) ? r.finishedAt / PACE : null;
   return { place: r.place, won, time, kind: r.vehicle.car ?? r.vehicle.kind };
@@ -25,14 +25,14 @@ export function scoreOf(race: Race, r: Racer, mode: Mode): Pick<Score, 'place' |
 
 /** `drove` are the names of the people who got to the end, by the numbers of their racers, and `had` are all the racers that were ever with a person. */
 export function outcomeOf(race: Race, map: MapId, mode: Mode, drove: ReadonlyMap<number, string>, had: ReadonlySet<number>): Outcome {
-  // Once a person has come over the line, the bots behind them have lost. But when everybody was out early, those who still drive have no place yet.
-  const fair = race.racers.some((r) => drove.has(r.id) && r.finishedAt !== null);
+  // Once a person has come over the line, or the game itself is decided, those behind have lost. But when everybody was out early the race stops in the middle, and nobody knows what the bots would have done.
+  const fair = !!race.rules?.over || race.racers.some((r) => drove.has(r.id) && r.finishedAt !== null);
   const scores = race.racers.flatMap((r): Score[] => {
     const name = drove.get(r.id);
     if (name !== undefined ? !isNamed(name) : had.has(r.id)) return [];
-    if (!fair && racing(r)) return [];
+    if (!fair && (name === undefined || racing(r))) return [];
     const score = scoreOf(race, r, mode);
     return [name !== undefined ? { ...score, name, bot: false } : { ...score, name: race.castOf(r.id).name, bot: true, kind: '' }];
   });
-  return { mode, map, of: race.racers.length, scores };
+  return { id: crypto.randomUUID(), mode, map, of: race.racers.length, scores };
 }

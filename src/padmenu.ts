@@ -143,7 +143,12 @@ export class PadMenu {
       if (way) tabs[(tabs.findIndex((t) => t.ariaSelected === 'true') + way + tabs.length) % tabs.length].click();
       else if (yes) settled && this.press();
       else if (no) $('#back').click();
-      else move();
+      else {
+        const before = this.panel;
+        move();
+        // Below the last button there is still something to read.
+        if (y && this.panel === before) for (const e of all('#records, #records .body')) e.scrollBy({ top: y * 120, behavior: 'smooth' });
+      }
     } else if (where === 'season') {
       if (start) settled && $('#stage').click();
       else if (yes) settled && this.press();

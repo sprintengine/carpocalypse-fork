@@ -51,6 +51,15 @@ export const METRICS = ['rate', 'place', 'time'] as const;
 export type Metric = (typeof METRICS)[number];
 /** A point of a graph: where the line is, and what this one race was. */
 export interface Point { line: Line; y: number; own: number }
+/** What a bot did on all maps in one day is a single point of its graph. */
+export function daily(lines: readonly Line[]): Line[] {
+  const days = new Map<number, Line>();
+  for (const l of lines) {
+    const d = days.get(l.at);
+    days.set(l.at, d ? { ...d, n: d.n + l.n, place: d.place + l.place, wins: d.wins + l.wins } : l);
+  }
+  return [...days.values()];
+}
 /** The graph of these races, which come with the newest one first. */
 export function curve(lines: readonly Line[], metric: Metric): Point[] {
   const old = [...lines].reverse();

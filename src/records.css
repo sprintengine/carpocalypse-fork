@@ -1,6 +1,8 @@
 /* The leaderboards and everybody's races. */
 [data-screen="records"] #records { --gap: clamp(8px, 1.2vw, 16px); display: flex; flex-direction: column; gap: var(--gap); padding: max(3.5vh, 14px) var(--edge-right) 0 var(--edge); background: linear-gradient(rgb(28 10 4 / .9), rgb(28 10 4 / .96)); font-size: clamp(15px, 2.3vh, 19px); font-weight: 600; line-height: 1.2; }
 #records .top { display: flex; flex-wrap: wrap; align-items: center; gap: .6em clamp(16px, 2.6vw, 40px); min-height: 48px; padding-left: max(0px, calc(max(3vw, 18px, env(safe-area-inset-left)) + 62px - var(--edge))); padding-right: 60px; }
+/* The list gives way on a small screen, never the buttons above it. */
+#records :is(.top, .filters) { flex: none; }
 #records h2 { font-size: clamp(26px, 5.6vh, 48px); line-height: 48px; }
 #records h3 { overflow-wrap: anywhere; font-size: clamp(30px, 6vh, 52px); font-weight: 800; line-height: 1; }
 #records h4 { font-size: 1.15em; font-weight: 800; }

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { ticksOf } from '../src/graph';
 import type { Line } from '../src/net/score';
-import { curve, favourite, groups, keepRace, only, ownRaces, sum } from '../src/records';
+import { curve, daily, favourite, groups, keepRace, only, ownRaces, sum } from '../src/records';
 
 const DAY = 86_400_000;
 const line = (more: Partial<Line> = {}): Line => ({ at: 0, mode: 'race', map: 'canyon', kind: 'jeep', n: 1, place: 1, of: 20, wins: 1, time: 100, ...more });
@@ -43,4 +43,10 @@ test('the graph of wins looks at ten races in a row, and the one of times keeps 
 test('a scale has round numbers', () => {
   expect(ticksOf(203, 221, 4)).toEqual([205, 210, 215, 220]);
   expect(ticksOf(0, 1, 4)).toEqual([0, 0.5, 1]);
+});
+
+test('a graph of a bot has one point a day, whatever it drove on that day', () => {
+  const at = (day: number, map: string, n: number, place: number, wins: number): Line => ({ at: day, mode: 'race', map, kind: '', n, place, of: 20, wins, time: null });
+  const days = daily([at(2, 'canyon', 2, 4, 1), at(2, 'jungle', 3, 9, 0), at(1, 'canyon', 1, 1, 1)]);
+  expect(days.map((d) => [d.at, d.n, d.place, d.wins])).toEqual([[2, 5, 13, 1], [1, 1, 1, 1]]);
 });

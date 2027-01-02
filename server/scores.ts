@@ -8,7 +8,7 @@ export type Run = (sql: string, ...values: Value[]) => Record<string, unknown>[]
 const DAY = 86_400_000;
 /** How long a leaderboard is, and how many races of one person their page gets. */
 const LONGEST = 100;
-const RACES = 1000;
+const RACES = 5000;
 
 const TABLES = [
   // Every race of every person.
@@ -17,6 +17,8 @@ const TABLES = [
   'CREATE INDEX IF NOT EXISTS races_map ON races (mode, map, at)',
   // Bots fill every grid, so there is only one row a day for each of them on each map.
   'CREATE TABLE IF NOT EXISTS bots (name TEXT NOT NULL, mode TEXT NOT NULL, map TEXT NOT NULL, at INTEGER NOT NULL, n INTEGER NOT NULL, place INTEGER NOT NULL, grid INTEGER NOT NULL, wins INTEGER NOT NULL, time REAL, PRIMARY KEY (name, mode, map, at)) WITHOUT ROWID',
+  // A race that comes twice, because the answer to the first time got lost, counts once.
+  'CREATE TABLE IF NOT EXISTS ends (id TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID',
 ];
 
 export class Scores {
@@ -24,7 +26,9 @@ export class Scores {
     for (const sql of TABLES) run(sql);
   }
 
-  save({ mode, map, of, scores }: Outcome, now: number): void {
+  save({ id, mode, map, of, scores }: Outcome, now: number): void {
+    this.run('DELETE FROM ends WHERE at < ?', now - DAY);
+    if (!this.run('INSERT INTO ends (id, at) VALUES (?, ?) ON CONFLICT DO NOTHING RETURNING id', id, now).length) return;
     for (const { name, bot, kind, place, won, time } of scores) {
       if (!bot) this.run('INSERT INTO races (at, who, name, mode, map, kind, place, grid, won, time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', now, sameAs(name), name, mode, map, kind, place, of, Number(won), time);
       else {

@@ -1488,7 +1488,8 @@ function pay(): void {
   if (paid) return;
   paid = true;
   const me = race!.racers[mine];
-  remember(me);
+  // The end of a race with friends comes back when the page loads again, and it counts once, as the points do.
+  if (garage.kept.paid !== raceSeed) remember(me);
   won = earned(race!.rules?.paid(me) ?? me.place, effects.stunts, race!.track.map.skulls, race!.rules?.worth(me));
   if (hunt) {
     const more = hunt.paid(race!);
