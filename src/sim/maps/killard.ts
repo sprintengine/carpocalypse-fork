@@ -219,7 +219,7 @@ function build(): NonNullable<MapData['net']> {
 }
 
 export const killard: MapData = {
-  ...TEXT.maps.killard, also: ['hardcore'], skulls: 3, half: HALF, look: 'killard',
+  ...TEXT.maps.killard, also: ['hardcore', 'rally'], skulls: 3, half: HALF, look: 'killard',
   get net() { return (net ??= build()); },
   get solids() { return (hard ??= solids((net ??= build()).ways)); },
   drowns: true,
