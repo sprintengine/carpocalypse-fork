@@ -257,7 +257,7 @@ export class Link {
       this.latest = null;
       this.free();
       // Whoever only watches has nobody to wait for any more. The others drive on alone if they like, as after a race.
-      if (race?.rules && !race.contest && !racing(race.racers[this.you]) && !race.falling(this.you)) race.close();
+      if (race?.rules && !race.contest && !racing(race.racers[this.you])) race.close(this.you);
       this.onEnd();
     } else if (m.t === 'no') {
       this.stop(m.why);

@@ -1541,7 +1541,8 @@ function due(): boolean {
     return !!emptyAt && race!.time - emptyAt > 2 * PACE;
   }
   if (through(race!, mine, !link || link.following)) finishAt ||= race!.time;
-  if (finishAt && race!.cliff && race!.racers[mine].plunge) return true;
+  // They have seen enough, unless they watch somebody else by now.
+  if (finishAt && !watch && (skips || race!.racers[mine].plunge)) return true;
   return !!finishAt && (race!.closed || race!.time - finishAt > 4 * PACE);
 }
 /** What the room hears about this player: whether they watch, or could still do so. */

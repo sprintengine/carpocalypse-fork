@@ -624,9 +624,12 @@ export class Race {
   }
 
   /** Ends the match with everybody in the order in which they are now, because no person is left in it. */
-  close(): void {
-    this.closed = true;
+  close(falling?: number): void {
+    // But whoever is on the way down the cliff sees the end of that first.
+    if (falling !== undefined && this.falling(falling)) this.closes = falling;
+    else this.closed = true;
   }
+  private closes: number | null = null;
 
   /** The special move of somebody got somebody else, or the disaster that they called down did. */
   praise(r: Racer, way: 'move' | 'strike' = 'move'): void {
@@ -1163,6 +1166,7 @@ export class Race {
   }
 
   step(): void {
+    if (this.closes !== null && !this.falling(this.closes)) this.close();
     if (this.closed) return;
     this.time += DT;
     const go = this.time >= 0;

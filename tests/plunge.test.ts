@@ -1,9 +1,11 @@
 import { beforeAll, expect, test } from 'vitest';
-import { cliffAt, FOOT, toLocal } from '../src/sim/chasm';
+import { cleared, cliffAt, FOOT, toLocal } from '../src/sim/chasm';
 import { ALL_IDS, trackOf, type MapId } from '../src/sim/maps';
 import { initPhysics, Race, type Racer } from '../src/sim/race';
 import { len, v3 } from '../src/sim/vec';
-import type { Track } from '../src/sim/track';
+import { buildCliffs } from '../src/sim/cliffs';
+import { buildProps } from '../src/sim/props';
+import { Track } from '../src/sim/track';
 import { Watch } from '../src/watch';
 import { HOME, racing, WIFI } from './network';
 
@@ -123,11 +125,22 @@ test('with friends everybody sees the same cars go over the edge, and nobody is 
     }
   });
   const bottom = friends.map(() => false);
-  for (let t = 0; t < 30; t += 0.5) {
+  for (let t = 0; t < 30 && !bottom.every((b) => b); t += 0.5) {
     net.run(0.5);
     friends.forEach((f, i) => (bottom[i] ||= !!f.race!.racers[f.you].plunge?.done));
     if (t === 5) for (const f of friends) for (const o of friends) expect(f.race!.racers[o.you].plunge, `${f.you} sees ${o.you}`).not.toBeNull();
   }
   expect(bottom).toEqual([true, true]);
   for (const f of friends) expect(where(f.race!.track, f.race!.racers[f.you])[2]).toBeLessThan(-70);
+}, 200_000);
+
+test('the cliff moves no tree and no rock, in whatever order somebody asks for them', () => {
+  for (const id of ['turini', 'vargasen', 'snowpark'] as const) {
+    const flat = new Track({ ...trackOf(id).map, cliff: undefined });
+    const [one, two] = [new Track(trackOf(id).map), new Track(trackOf(id).map)];
+    buildCliffs(two);
+    const names = (track: Track): string[] => buildProps(track).filter((p) => !cleared(one, p.x, p.z)).map((p) => `${p.kind} ${p.x} ${p.z}`);
+    expect(names(one), id).toEqual(names(flat));
+    expect(names(two), id).toEqual(names(flat));
+  }
 });

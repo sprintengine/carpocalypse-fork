@@ -1,4 +1,4 @@
-import { dig, floorOf, type Chasm } from './chasm';
+import { dig, floorOf, type Chasm, type Cut } from './chasm';
 import { blend, SURFACES, type Hold } from './surfaces';
 import { buildNet, type Deck } from './course';
 import type { Ground, Jump, MapData, Net, P, Puddle, Side, Surface } from './maps/map';
@@ -239,7 +239,7 @@ const truth = (g: Ground): number => (g.on ? SURFACES[g.on].grip : g.grip < 1 ? 
 export class Track {
   readonly main: Route;
   readonly branches: Route[];
-  readonly length: number;
+  length: number;
   /** The middle of the river, from its source to the far edge. It is empty on a map without one. */
   readonly river: { x: number; y: number; z: number }[];
   /** Heights at the grid corners, indexed by ix * (nz + 1) + iz, which is the order that Rapier wants. */
@@ -281,13 +281,17 @@ export class Track {
   private readonly filled: ReadonlyMap<number, number> = new Map();
   /** Does something as if the cliff was not there. Trees and rocks get their places like this, so that the cliff moves none of them. */
   before<T>(work: () => T): T {
+    // Whoever places the trees asks where the rocks are, which are placed like this as well.
+    if (this.whole || !this.chasm) return work();
     this.whole = true;
+    this.swap();
     const now = [...this.filled.keys()].map((k) => this.heights[k]);
     for (const [k, y] of this.filled) this.heights[k] = y;
     try {
       return work();
     } finally {
       this.whole = false;
+      this.swap();
       let i = 0;
       for (const k of this.filled.keys()) this.heights[k] = now[i++];
     }
@@ -315,8 +319,10 @@ export class Track {
       this.starts = this.startRoads();
       this.length = map.net.loop ? map.net.finish : Math.max(...routes.map((r) => r.s1));
       if (map.grounds) this.plain = this.hold(Object.values(map.grounds), false);
-      if (map.cliff !== undefined) ({ chasm: this.chasm, changed: this.filled } = dig(this, map.cliff));
-      if (map.cliff !== undefined) this.length = Math.max(...routes.map((r) => r.s1));
+      if (map.cliff !== undefined) {
+        ({ chasm: this.chasm, changed: this.filled, cut: this.cut } = dig(this, map.cliff));
+        this.swap();
+      }
       return;
     }
     this.main = buildRoute('main', map.main.points, true, map.main.half);
@@ -595,6 +601,14 @@ export class Track {
     return deep !== null && deep <= this.chasm!.at.y ? Math.max(land, deep) : land;
   }
   private whole = false;
+  /** What the last road has at this moment does not count, but this does: the road up to the edge, or all of it while nobody has dug the cliff. */
+  private cut: Cut | null = null;
+  private swap(): void {
+    const { road, samples, s1 } = this.cut!;
+    this.cut = { road, samples: road.samples, s1: road.s1 };
+    Object.assign(road, { samples, s1 });
+    this.length = Math.max(...this.routes.map((r) => r.s1));
+  }
 
   /** Whether a place is over the cliff, where no water is, however deep it is. */
   drops(x: number, z: number): boolean {

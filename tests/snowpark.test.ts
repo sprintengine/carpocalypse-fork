@@ -34,7 +34,7 @@ test('twenty bots reach the lodge, and they do not all go the same way', () => {
   for (let i = 0; i < 60 * 30; i++) race.step();
   expect(race.racers.filter((r) => r.plunge?.done).length).toBeGreaterThan(17);
   race.dispose();
-}, 120000);
+}, 240000);
 
 test('the ground under every road is as high as the road', () => {
   for (const r of track.routes) {

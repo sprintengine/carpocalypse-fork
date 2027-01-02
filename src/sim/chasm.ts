@@ -1,6 +1,6 @@
 import { clamp, lerp, noise, rng, smoothstep } from './noise';
 import { ROCK_VARIANTS } from './props';
-import type { Track } from './track';
+import type { Route, Sample, Track } from './track';
 import type { Q4, V3 } from './vec';
 
 /** The edge is straight for so many metres to both sides of the middle of the road. */
@@ -121,11 +121,14 @@ export function chasmAt(c: Chasm, x: number, z: number, land: number): number {
 /** Inside this box the cliff is deeper than any sea or plain around the map, which then has a hole there: half of its width, and how long it is. */
 export const BOX = { half: 108, long: LAND.to + SHELF.none - 8 };
 
+/** The last road, and what is left of it: its samples up to the edge, and where it ends. */
+export interface Cut { road: Route; samples: Sample[]; s1: number }
+
 /**
  * Ends the road `past` metres behind the finish line, and cuts the cliff there. The road that people race on does not change. It says which
  * corners of the land are different now, and how they were before, because the trees and the rocks are placed as if nothing had happened.
  */
-export function dig(track: Track, past: number): { chasm: Chasm; changed: Map<number, number> } {
+export function dig(track: Track, past: number): { chasm: Chasm; changed: Map<number, number>; cut: Cut } {
   const { halfX, halfZ, nx, nz, cell } = track.world;
   const last = track.routes.reduce((a, b) => (b.s1 > a.s1 ? b : a));
   const end = track.sampleAt(last, track.placeOf(track.distance(1)) + past);
@@ -157,15 +160,12 @@ export function dig(track: Track, past: number): { chasm: Chasm; changed: Map<nu
     // The cliff itself is finer than the land of the map, and lies a little above this.
     track.heights[k] = b > 1 && y < was - 2 && y < c.at.y - 3 ? y - 1.5 * keep : y;
   }
-  for (const p of last.samples) {
-    const [, b] = toLocal(c, p.x, p.z);
-    if (b > -24) p.y = lerp(p.y, c.at.y, smoothstep(-24, -9, b));
-  }
   // The road ends here.
-  const n = last.samples.indexOf(end) + 1;
-  last.samples.length = n;
-  last.s1 = end.s;
-  return { chasm: c, changed };
+  const samples = last.samples.slice(0, last.samples.indexOf(end) + 1).map((p) => {
+    const [, b] = toLocal(c, p.x, p.z);
+    return b > -24 ? { ...p, y: lerp(p.y, c.at.y, smoothstep(-24, -9, b)) } : p;
+  });
+  return { chasm: c, changed, cut: { road: last, samples, s1: end.s } };
 }
 
 /** Whether something that stands here would be in the way of whoever flies off the cliff, or stand on land that is gone. */

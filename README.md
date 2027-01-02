@@ -189,7 +189,7 @@ wants what, and can change their mind. The vote also ends three seconds after th
 in an open match there are only ten seconds to go then. A draw is settled by lot. When nobody votes, the same game goes on with its next map. It all starts sooner when everybody presses Start now.
 Somebody who races alone picks from the same cards.
 
-On the maps that go one way (Avalanche Park, Storm Coast and the three rallies), the road ends a little behind the finish line, and the land drops away down a cliff more than 200 metres deep. You are still driving, so you go off the edge at whatever speed you like, or brake. The camera stays behind your car while it smashes down the rocks, loses its wheels and its driver, and burns. Everybody else who is through comes down the same rocks, and their wrecks lie there.
+On the maps that go one way (Snow Park, Storm Coast and the three rallies), the road ends a little behind the finish line, and the land drops away down a cliff more than 200 metres deep. You are still driving, so you go off the edge at whatever speed you like, or brake. The camera stays behind your car while it smashes down the rocks, loses its wheels and its driver, and burns. Everybody else who is through comes down the same rocks, and their wrecks lie there.
 Nothing of the race stands on the picture meanwhile. The results come once your car lies still. R goes to them at once, and so does any key or a tap as soon as nobody is at the wheel any more. The cliff changes nothing about the places, the times and the money. Maps with laps have no cliff.
 
 As long as anybody is still on the way, bot or person, the results have a button to watch the rest of the race. The picture starts with whoever leads, and a tap or a key goes on to the next one.
