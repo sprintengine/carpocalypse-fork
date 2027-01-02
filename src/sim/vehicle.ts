@@ -679,7 +679,7 @@ export class Vehicle {
     this.hindAngle = -this.steerAngle * s.hind * slowly(pace);
 
     const depth = WATER_Y - floor;
-    this.inWater = !this.track.map.lava && depth > 0.15 && this.track.heightAt(pos.x, pos.z) < WATER_Y;
+    this.inWater = !this.track.map.lava && depth > 0.15 && this.track.heightAt(pos.x, pos.z) < WATER_Y && !this.track.drops(pos.x, pos.z);
     const verge = this.track.map.arena ? VERGE.arena : lerp(VERGE.arena, VERGE.road, clamp((pace - VERGE.from) / (VERGE.to - VERGE.from), 0, 1));
     const deck = this.track.deckAt(pos.x, pos.y, pos.z) !== null;
     const road = deck ? 1 : this.track.maskAt(pos.x, pos.z, 0);

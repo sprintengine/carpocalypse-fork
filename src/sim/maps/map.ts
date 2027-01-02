@@ -265,8 +265,8 @@ export interface MapData {
   ground: (at: Spot) => [mud: number, green: number, wet: number];
   surface: (track: Track, x: number, z: number) => Surface;
   strips: Strip[];
-  /** Where the cliff is that people fly off behind the finish line: the middle of its edge, and which way it drops, in degrees from Z towards X. A road leads there from the line. See `chasm.ts`. */
-  cliff?: [x: number, z: number, degrees: number];
+  /** So many metres behind the finish line the road ends, and the land drops away down a huge cliff. Only for a map that goes one way. See `chasm.ts`. */
+  cliff?: number;
   /** Places the scenery. */
   scatter: (kit: Scatter) => void;
   /** The shapes of the kinds of scenery that only this map has. */

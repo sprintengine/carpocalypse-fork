@@ -76,6 +76,7 @@ export const vargasen: MapData = {
   main: { points: [], half: HALF },
   branches: [],
   river: [],
+  cliff: 90,
   startS: 62,
   land,
   ground: () => [0, 0, 1],

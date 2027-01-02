@@ -61,7 +61,7 @@ export const TEXT = {
     // In a race
     healthy: 'Still healthy',
     raceAgain: 'Go again',
-    results: 'Results',
+    results: 'Who won?',
     // The buttons on a phone, for people who cannot see their pictures
     reset: 'Back to the road',
     bomb: 'Drop a bomb',
@@ -133,6 +133,7 @@ export const TEXT = {
     dunes: { name: 'Titan Dunes', line: 'Deep sand and giant bones. Do not get stuck.' },
     ember: { name: 'Ember Pit', line: 'Two teams, lakes of lava. Push them in.' },
     frost: { name: 'Frostbite Lake', line: 'The ice breaks. Make it break under them.' },
+    harbour: { name: 'Plague Harbour', line: 'The cranes move the maze. The ship brought the plague.' },
     gulch: { name: 'Geyser Gulch', line: 'Two forts. The geysers throw you sky high.' },
     jungle: { name: 'Drowned Jungle', line: 'Climb the cliff. Jump off it. Do not hit a tree.' },
     runaway: { name: 'Runaway Train', line: 'Beat the train, or jump over it.' },
@@ -376,8 +377,6 @@ export const TEXT = {
     watchNext: 'Any key: next',
     watchNextTouch: 'Tap: next',
   },
-
-  /** Behind the finish line of a race everybody flies off a cliff, and whoever gets furthest down it earns money. */
 
   /** The only words that jump up while people drive: something big happens on the map. Everything else is a sign, a sound or a number. */
   events: {

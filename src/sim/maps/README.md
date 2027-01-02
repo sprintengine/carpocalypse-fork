@@ -6,9 +6,8 @@ A map is one file here, and one line in `index.ts`. `tests/maps/forge.ts` is the
 Give a race map `skulls`, from 1 to 3, for how hard it is. A race with two skulls pays 1.5 times the points, and one with three
 pays twice as much.
 
-Give it a `cliff` as well, which people fly off when they are through: the middle of its edge, and in which direction it falls, in degrees from +z
-towards +x. The edge lies about 90 metres after the line, near the border of the map, and the road from the line to it has to miss every building.
-`tests/plunge.test.ts` checks that.
+A map that goes one way can have a `cliff`: so many metres behind the finish line the road ends at the edge of a cliff, which falls the way the road leads there. Nothing may
+stand in the 300 metres after that, and no other road may lie there.
 
 ## Roads
 
@@ -66,6 +65,12 @@ nothing is sent over the network. Whoever falls into the sea of such a map is ba
 roads where popcorn lies deep. The main roads are those whose names begin with `main`. `../fair.ts` has the times and how much each of them does. As with the waves, nothing is sent over the network.
 The bumpers are also `posts` of their way, so that bots pass them, and `scatter` puts something solid there.
 `carnival.ts` has all of this, `carnivaltents.ts` lists what stands on its lawns, and `carnivalroute.ts` how high the coaster is.
+
+## Cranes
+
+An arena can have `cranes`, which move containers about. Each of the `loads` belongs to a crane and has one slot for every step, and after the last step the first one follows. Where a container stays, its slot is the same twice in a row.
+A crane can only carry one container in a step. The `contest` picks the ways that are open at any time by itself, and a starting spot is never in a slot. Every place has to be open to everybody in all steps, and `tests/harbour.test.ts` checks that.
+Who may stand on things is part of it: on an arena with cranes, whoever is more than 2.4 metres above the ground for a while is put back.
 
 ## A train
 

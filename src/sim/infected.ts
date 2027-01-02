@@ -359,7 +359,7 @@ export class Infected extends Contest {
 
 const known = new WeakMap<object, [number, number][]>();
 /** Places all over an arena with room around them, each as far as possible from the ones before it. All matches on a map share them. */
-function spread({ nav, arena }: Contest): [number, number][] {
+function spread({ ways: { sure: nav }, arena }: Contest): [number, number][] {
   const kept = known.get(arena);
   if (kept) return kept;
   const all: [number, number][] = [];

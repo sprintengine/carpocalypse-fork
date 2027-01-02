@@ -309,7 +309,6 @@ export const cauldron: MapData = {
   main: { points: [], half: ROAD },
   branches: [],
   river: [],
-  cliff: [-75, 382, 35],
   startS: 62,
   land,
   ground: () => [0, 0, 0],

@@ -1,5 +1,6 @@
 import { between, type Bite } from './cast';
 import { tideAt } from './arena';
+import type { Nav } from './nav';
 import type { Infected } from './infected';
 import { habitsOf, type Habits } from './habits';
 import { clamp } from './noise';
@@ -45,7 +46,7 @@ export class Herd extends Pilot<Mind> {
   prey: Bite | null = null;
   private readonly havens: [number, number][];
   /** The ways to them that they still have to learn, dry ones and others. */
-  private readonly unknown: [x: number, z: number, dry: boolean][];
+  private readonly unknown: [nav: Nav, x: number, z: number, dry: boolean][];
   /** When they learnt the last one. */
   private learnt = -Infinity;
 
@@ -53,7 +54,7 @@ export class Herd extends Pilot<Mind> {
     super(race, plague, rand, (_, mind) => ({ ...mind, to: null, after: null, until: -9, pace: 60, scared: false }));
     this.learn();
     this.havens = plague.spots;
-    this.unknown = [false, true].flatMap((dry) => this.havens.map(([x, z]): [number, number, boolean] => [x, z, dry]));
+    this.unknown = plague.ways.list.flatMap((nav) => [false, true].flatMap((dry) => this.havens.map(([x, z]): [Nav, number, number, boolean] => [nav, x, z, dry])));
   }
 
   /** Gives everybody the habits of their vehicle on both sides. Here nobody has a character, because all that counts is to catch or to get away. */
@@ -105,7 +106,10 @@ export class Herd extends Pilot<Mind> {
     const { time } = this.race;
     if (this.unknown.length && time > this.learnt && this.plague.held(r)) {
       this.learnt = time;
-      while (this.unknown.length && !this.plague.nav.learn(...this.unknown.shift()!));
+      while (this.unknown.length) {
+        const [nav, ...to] = this.unknown.shift()!;
+        if (nav.learn(...to)) break;
+      }
     }
     super.drive(r);
   }

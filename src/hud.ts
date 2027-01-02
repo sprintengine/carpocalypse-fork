@@ -1,3 +1,4 @@
+import { isWet } from './sim/arena';
 import { clock } from './arenahud';
 import type { Sound } from './audio';
 import { portraitOf } from './faces';
@@ -166,7 +167,7 @@ export class Hud {
 
   /** Says what this player earned, what some of it was `extra` for, and what people did best. */
   praise({ race, mine }: Playing, won: number, extra: string[], given: Award[] | null): void {
-    const icy = race.track.map.arena?.look === 'ice';
+    const wet = isWet(race.track.map.arena);
     const pay = document.createElement('p');
     pay.className = 'pay';
     pay.textContent = AFTER.earned(cash(won));
@@ -181,7 +182,7 @@ export class Hud {
       p.className = a.id === mine ? 'me' : '';
       const who = document.createElement('b');
       who.textContent = this.nameOf(a.id);
-      p.append(who, ` ${AFTER.did[a.feat === 'lava' && icy ? 'water' : a.feat](a.n)}`);
+      p.append(who, ` ${AFTER.did[a.feat === 'lava' && wet ? 'water' : a.feat](a.n)}`);
       return p;
     }));
   }

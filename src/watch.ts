@@ -36,6 +36,8 @@ export class Watch {
 
   /** Call this once per frame. It says whether the camera has to go to somebody else now. */
   tick(race: Race): boolean {
+    // Whoever has come over the line drives off the cliff there, and nobody wants to miss that.
+    if (this.at !== null && race.falling(this.at)) return false;
     const lead = this.whom(race);
     // Once nobody is on the way any more, the picture stays with whoever won, or where it was.
     if (!lead) return this.go(this.at !== null && race.racers[this.at].outAt === null ? this.at : race.standings.find((r) => r.outAt === null)?.id ?? null);

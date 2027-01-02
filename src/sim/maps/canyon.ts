@@ -155,7 +155,6 @@ export const canyon: MapData = {
     { name: 'start road', points: START_WAY, half: START_ROAD, start: 'right' },
   ],
   river: RIVER,
-  cliff: [-45, 270, 35],
   startS: 46,
   land,
   ground: ({ x, z, y, road, river, s, branch }) => {
