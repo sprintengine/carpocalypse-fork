@@ -117,6 +117,28 @@ function bang(rate: number): Float32Array {
   return wave;
 }
 
+/** A cow that is cut short: a throat that buzzes, and a mouth that opens. */
+function moo(rate: number): Float32Array {
+  const wave = new Float32Array(rate * 0.62);
+  const say = [[0, 0], [0, 0], [0, 0]];
+  let turn = 0;
+  for (let i = 0; i < wave.length; i++) {
+    const t = i / rate;
+    const open = Math.min(1, t / 0.28);
+    turn += (118 + 75 * open + Math.sin(t * 46) * 5) / rate;
+    const throat = (1 - 2 * (turn % 1)) * 0.7 + (Math.random() - 0.5) * 0.25;
+    let sum = 0;
+    [[270 + 430 * open, 75, 1], [720 + 480 * open, 110, 0.55], [2350, 190, 0.16]].forEach(([at, wide, loud], k) => {
+      const q = Math.exp((-Math.PI * wide) / rate);
+      const now = throat * (1 - q) * 2 + 2 * q * Math.cos((6.283 * at) / rate) * say[k][0] - q * q * say[k][1];
+      say[k] = [now, say[k][0]];
+      sum += now * loud;
+    });
+    wave[i] = Math.tanh(sum * 0.9) * Math.min(1, t * 26) * Math.min(1, (0.62 - t) * 30) * 0.8;
+  }
+  return wave;
+}
+
 /** Rubber on fire: a low roar with sharp crackles in it. */
 function crackle(rate: number): Float32Array {
   const wave = new Float32Array(rate * 3);
@@ -517,6 +539,13 @@ export class Sound {
     if (near < 0.15 || now - this.lastSplash < 350) return;
     this.lastSplash = now;
     this.shot('splash', near * 0.7);
+  }
+
+  /** Somebody has driven through a cow. It had time for half a moo. */
+  cow(near: number): void {
+    this.made('moo', near * 0.9, 0.85 + Math.random() * 0.4, moo);
+    this.shot('thump', near, 0.7);
+    this.shot('splash', near * 0.9, 0.6 + Math.random() * 0.15);
   }
 
   /** The fire has popped one of somebody's tyres. */

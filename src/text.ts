@@ -138,6 +138,7 @@ export const TEXT = {
     runaway: { name: 'Runaway Train', line: 'Beat the train, or jump over it.' },
     scrapyard: { name: 'Scrapyard City', line: 'A city of scrap. You are the next piece.' },
     snowpark: { name: 'Snow Park', line: 'Straight down a mountain. Brakes are for cowards.' },
+    killard: { name: 'Killard Point', line: 'A real headland with jumps over the sea. Mind the cows, or do not.' },
     stormcoast: { name: 'Storm Coast', line: 'Stay on the low road and the waves wash you away.' },
     turini: { name: 'Rally Monte Carlo', line: 'Fourteen hairpins off the mountain. Snow, wet, dry, gravel, and then a wall.' },
     vargasen: { name: 'Rally Sweden', line: 'A narrow road through the woods. Snow, blue ice and one enormous jump.' },

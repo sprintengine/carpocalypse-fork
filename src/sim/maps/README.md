@@ -82,6 +82,13 @@ that stands in many places, and a kind that is `hulls` may have several pieces. 
 around them is solid. Draw them from the same numbers, so that everything is solid where it looks solid. The camera comes
 nearer when one of the `solids` is in its way. `jungle.ts` has all of this.
 
+## Real places
+
+`killard.ts` is Killard Point in County Down. `killard/land.json` has the real heights and what lies where, and `killard/things.json` the houses, the
+roads and the hedges. `killard/survey.ts` says where all of it comes from. The line of the road was drawn by hand on a map, and `road` turns its points into ways, with
+jumps, holes and boosts given by their place on that map. `drowns` gives back whoever falls into the sea. A `ford` is a stretch under 0.75 metres of water.
+The cows are in `src/render/cows.ts`. They are only drawn, so they stop nobody.
+
 ## Roads that do no harm
 
 A car is hurt when its speed changes suddenly, so what counts is how suddenly the ground turns upwards. The top of a hill does
