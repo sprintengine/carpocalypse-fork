@@ -445,7 +445,7 @@ interface Rubble { rock: () => THREE.Material; trail: [string, string]; cloud: s
 let [sandstone, black]: (THREE.Material | null)[] = [null, null];
 const SAND: Rubble = { rock: () => (sandstone ??= rockMaterial(1, true)), trail: ['#d98f5e', '#b8764c'], cloud: '#e3a06c', bits: '#9a4f2c', stones: ['#8c4526', '#b8683c'] };
 const BLACK: Rubble = { rock: () => (black ??= rockMaterial(1, true, 'wet')), trail: ['#8f9a9c', '#6f7b7e'], cloud: '#8f9a9c', bits: '#39444a', stones: ['#2c353a', '#4b575c'] };
-export const rubble = (track: Track): Rubble => (track.map.look === 'coast' ? BLACK : SAND);
+export const rubble = (track: Track): Rubble => (track.map.look === 'coast' || track.map.look === 'killard' ? BLACK : SAND);
 
 /** Black rock with fire in its cracks. */
 export function molten(heat: THREE.IUniform<number>): THREE.MeshStandardMaterial {

@@ -530,9 +530,12 @@ export class Menu {
     start.classList.toggle('undo', own && !l.racing && l.ready[l.you]);
     const aside = $('#aside');
     const other = l.match !== null ? ROOM.leaveMatch : ROOM.findMatch;
-    if (aside.textContent !== other || start.textContent !== meant) this.turnedAt = performance.now();
+    const anyway = $('#anyway');
+    const few = anyway.hidden;
+    anyway.hidden = !this.tired;
+    if (aside.textContent !== other || start.textContent !== meant || anyway.hidden !== few) this.turnedAt = performance.now();
     aside.textContent = other;
-    aside.hidden = l.match === null && l.racing;
+    aside.hidden = (l.match === null && l.racing) || this.tired;
     // Among strangers nobody decides alone, and the game of a race that is on stays.
     $<HTMLButtonElement>('#game').disabled = l.match !== null || l.racing;
     $('#instead').hidden = l.match !== null;
@@ -556,6 +559,12 @@ export class Menu {
       p.name.className = [me ? 'me' : l.match !== null && l.mates[p.id] ? 'mate' : '', waits && !me ? 'wait' : '', picking && !waits ? 'set' : ''].join(' ');
       return p.name;
     }));
+  }
+
+  /** This player is ready, but others in the party are not, and their time is up. So the party can start without them. */
+  get tired(): boolean {
+    const l = this.lobby;
+    return !!l && l.match === null && !l.racing && l.left === null && l.clock === 0 && l.ready[l.you] && !l.ready.every(Boolean);
   }
 
   /** How many seconds are left until the race of a room starts, or null while nothing is counting down. */

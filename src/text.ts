@@ -140,6 +140,7 @@ export const TEXT = {
     runaway: { name: 'Runaway Train', line: 'Beat the train, or jump over it.' },
     scrapyard: { name: 'Scrapyard City', line: 'A city of scrap. You are the next piece.' },
     snowpark: { name: 'Snow Park', line: 'Straight down a mountain. Brakes are for cowards.' },
+    killard: { name: 'Killard Point', line: 'A real headland with jumps over the sea. Mind the cows, or do not.' },
     stormcoast: { name: 'Storm Coast', line: 'Stay on the low road and the waves wash you away.' },
     turini: { name: 'Rally Monte Carlo', line: 'Fourteen hairpins off the mountain. Snow, wet, dry, gravel, and then a wall.' },
     vargasen: { name: 'Rally Sweden', line: 'A narrow road through the woods. Snow, blue ice and one enormous jump.' },
@@ -277,6 +278,8 @@ export const TEXT = {
     /** Whoever is ready wants to know who is not. */
     waiting: (names: string[]) => (names.length > 2 ? `Waiting for ${names.length} slowpokes` : `Waiting for ${names.join(' and ')}`),
     timeUp: 'Time is up! Hit Ready',
+    /** Starts while somebody is not ready. */
+    anyway: 'Start without them',
     youKeep: 'They are all waiting for you!',
     youAnd: (names: string[]) => `Waiting for you and ${names.length > 1 ? `${names.length} slowpokes` : names[0]}`,
     jumpIn: 'Jump in',

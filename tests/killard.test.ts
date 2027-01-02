@@ -1,0 +1,38 @@
+import { expect, test } from 'vitest';
+import { trackOf } from '../src/sim/maps';
+import { offPad, PAD } from '../src/sim/maps/killard/survey';
+import { WATER_Y } from '../src/sim/track';
+import { mistakes } from './maps/check';
+
+const track = trackOf('killard');
+
+test('the roads of the headland have no mistakes in them', () => {
+  expect(mistakes(track)).toEqual([]);
+});
+
+test('no house, rock or bunker reaches into a road', () => {
+  const spots = track.routes.flatMap((r) => r.samples.map((p) => ({ x: p.x, z: p.z, half: p.half, name: r.name })));
+  for (const solid of track.map.solids!) {
+    const corners = Array.from({ length: solid.length / 3 }, (_, i) => [solid[i * 3], solid[i * 3 + 2]]);
+    const near = spots.filter((p) => Math.hypot(p.x - corners[0][0], p.z - corners[0][1]) < 60);
+    // Its edges matter as well as its corners.
+    for (const [ax, az] of corners) for (const [bx, bz] of corners) for (const t of [0, 0.25, 0.5]) {
+      const [x, z] = [ax + (bx - ax) * t, az + (bz - az) * t];
+      for (const p of near) if (Math.hypot(p.x - x, p.z - z) < p.half - 0.5) throw new Error(`something solid stands on ${p.name} at ${x.toFixed()}, ${z.toFixed()}`);
+    }
+  }
+});
+
+test('people drive through shallow water on the way to the island and back, and none of it gives them back to the road', () => {
+  for (const name of ['the wade', 'the sea ledge', 'the sound']) {
+    const wet = track.routes.find((r) => r.name === name)!.samples.filter((p) => p.solid && p.y < WATER_Y - 0.15);
+    expect(wet.length, name).toBeGreaterThan(20);
+    for (const p of wet) for (const lane of [-0.9, 0, 0.9]) expect(track.heightAt(p.x - p.tz * p.half * lane, p.z + p.tx * p.half * lane), name).toBeGreaterThan(WATER_Y - 1);
+  }
+});
+
+test('the radar station is level, and the road goes through it', () => {
+  const on = track.routes.find((r) => r.name === 'over the top')!.samples.filter((p) => offPad(p.x, p.z) === 0);
+  expect(on.length * track.routes[0].step).toBeGreaterThan(110);
+  for (let x = -60; x <= 50; x += 10) for (let z = -35; z <= 35; z += 10) expect(Math.abs(track.heightAt(PAD.x + x, PAD.z + z) - PAD.y)).toBeLessThan(0.5);
+});

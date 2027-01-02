@@ -1254,6 +1254,7 @@ export class Race {
     this.railway?.step(DT);
     this.dock?.step();
     this.cliff?.step(DT);
+    if (this.track.map.drowns) for (const r of this.racers) if (!r.remote && !r.ragdoll && r.vehicle.inWater && r.vehicle.pos.y < WATER_Y + 2 && this.track.heightAt(r.vehicle.pos.x, r.vehicle.pos.z) < WATER_Y - 1) this.reset(r);
     this.outs.step();
     this.rank();
     // What happens to a ghost happened long ago, so nobody sees or hears it.

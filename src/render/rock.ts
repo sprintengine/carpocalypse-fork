@@ -354,7 +354,7 @@ export function shadeWith(s: { fragmentShader: string; uniforms: Record<string, 
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vL.x; reflectedLight.directSpecular *= vL.x; reflectedLight.indirectDiffuse *= vL.y; reflectedLight.indirectSpecular *= vL.y;');
 }
 
-export type Stone = 'sand' | 'snow' | 'basalt' | 'bark' | 'ruin' | 'damp' | 'strata' | 'bone' | 'carved' | 'plank' | 'wet' | 'mesa';
+export type Stone = 'sand' | 'snow' | 'basalt' | 'bark' | 'ruin' | 'damp' | 'strata' | 'bone' | 'carved' | 'plank' | 'wet' | 'mesa' | 'shore';
 const FACE: Partial<Record<Stone, string>> = { basalt: BASALT_GLSL, wet: WET_GLSL, bark: JUNGLE_GLSL, ruin: JUNGLE_GLSL, strata: DUNES_GLSL, bone: DUNES_GLSL, carved: DUNES_GLSL, plank: DUNES_GLSL, mesa: MESA_GLSL };
 export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'wet' ? 0.5 : 0.92 });
@@ -379,7 +379,11 @@ export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THR
       .replace('#include <color_fragment>', `#include <color_fragment>\nfloat hgt; vec3 bend; vec3 wn = normalize(vN); vec3 stone = ${FACE[kind] ? `${kind}(vW, wn, length(vViewPosition), hgt, bend)` : 'rockFace(rockColour(vW, wn, hgt), vW, wn, length(vViewPosition), bend)'};${kind === 'snow' ? /* glsl */ `
         // Grey stone, with snow on top for as long as the ground is white.
         stone = mix(vec3(0.26,0.24,0.25), vec3(0.70,0.64,0.60), smoothstep(0.12, 0.72, dot(stone, vec3(0.4, 0.4, 0.2))));
-        stone = mix(stone, vec3(0.80,0.86,0.94), smoothstep(0.45, 0.7, wn.y + (fb(vW.xz * 1.3) - 0.5) * 0.4) * (1.0 - smoothstep(${(TOP_Z + 0.67 / DOWN).toFixed(1)}, ${(TOP_Z + 0.83 / DOWN).toFixed(1)}, vW.z)));` : kind === 'damp' ? /* glsl */ `
+        stone = mix(stone, vec3(0.80,0.86,0.94), smoothstep(0.45, 0.7, wn.y + (fb(vW.xz * 1.3) - 0.5) * 0.4) * (1.0 - smoothstep(${(TOP_Z + 0.67 / DOWN).toFixed(1)}, ${(TOP_Z + 0.83 / DOWN).toFixed(1)}, vW.z)));` : kind === 'shore' ? /* glsl */ `
+        // Grey stone by the sea, with a little yellow lichen on it, and dark weed where the tide reaches.
+        stone = mix(vec3(0.17,0.165,0.155), vec3(0.50,0.475,0.43), smoothstep(0.12, 0.72, dot(stone, vec3(0.4, 0.4, 0.2))));
+        stone = mix(stone, vec3(0.62,0.49,0.17), smoothstep(0.60, 0.70, fb(vW.xz * 0.8 + vW.y)) * smoothstep(3.6, 4.8, vW.y) * 0.4);
+        stone = mix(stone, vec3(0.14,0.12,0.06), (1.0 - smoothstep(2.5, 3.5, vW.y)) * 0.8);` : kind === 'damp' ? /* glsl */ `
         // Brown stone that never dries, with moss on top.
         float tone = fb(vW.xz * 1.3 + vW.y);
         stone = mix(stone * vec3(0.50,0.56,0.62), mix(vec3(0.06,0.19,0.05), vec3(0.20,0.38,0.11), tone), smoothstep(0.55, 0.85, wn.y + (tone - 0.5) * 0.9));` : ''}

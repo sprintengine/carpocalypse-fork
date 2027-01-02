@@ -11,6 +11,7 @@ const SHOWN: Record<MapId, GroundKind[]> = {
   snowpark: ['gravel', 'rock', 'earth', 'snow'], frost: ['rock', 'earth', 'snow'], cauldron: ['gravel', 'basalt', 'sand', 'rock', 'earth'], ember: ['gravel', 'basalt', 'sand'],
   stormcoast: ['gravel', 'basalt', 'grass'], carnival: ['tar', 'basalt', 'rock', 'grass', 'earth'], runaway: ['gravel', 'rock', 'earth', 'sand'],
   dunes: ['rock', 'earth', 'sand'], harbour: ['tar', 'rock', 'earth'], scrapyard: ['rock', 'earth', 'sand'], yard: ['rock', 'earth', 'sand', 'grass'], drift: ['earth', 'sand', 'gravel'],
+  killard: ['gravel', 'rock', 'grass', 'sand', 'earth', 'tar'],
   turini: ['gravel', 'rock', 'earth', 'snow', 'grass'], vargasen: ['rock', 'earth', 'snow', 'gravel', 'grass'], dunesea: ['rock', 'earth', 'sand'],
 };
 

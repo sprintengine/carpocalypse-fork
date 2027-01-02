@@ -20,6 +20,8 @@ import { columns, HELL, hazards, hellAir, hellGround, hellLava, hellPiste, hellS
 import { dunesAir, dunesGround, dunesSky, dunesStacks, dunesThings, SAND } from './dunes';
 import { FROST, frostGround, frostWater } from './frost';
 import { canopy, type Felled, JUNGLE, jungleGeometry, jungleSky, jungleSoil, jungleThings, MURKY, UNDERGROWTH } from './jungle';
+import type { Cows } from './cows';
+import { KILLARD, killardGround, killardPiste, killardThings } from './killard';
 import { rallyGeometry, roadKinds, WINTER, winterGround, winterSky } from './rally';
 import { HARBOUR, harbourGround, harbourSky } from './harbour';
 import { harbourThings } from './harbourworks';
@@ -101,6 +103,8 @@ export interface Stage {
   timed: (time: number, eye: THREE.Vector3, race?: Race | null) => void;
   /** A bumper of the fair has thrown somebody off, and lights up. */
   bump?: (i: number) => void;
+  /** Where somebody has just driven through a cow. Whoever makes the sound empties the list. */
+  cows?: Cows['hits'];
   dispose: () => void;
 }
 
@@ -148,7 +152,9 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   /** The rally stages: mountains and woods in winter, and the dunes of Arabia. */
   const winter = track.map.look === 'alps' || track.map.look === 'forest' ? track.map.look : null;
   const desert = track.map.look === 'sand';
-  const plain = !!track.grounds.length && !quay && !winter && !desert;
+  /** The headland in County Down. */
+  const shire = track.map.look === 'killard';
+  const plain = !!track.grounds.length && !quay && !winter && !desert && !shire;
   /** The volcano. */
   const hell = plain && !!track.map.lava;
   /** The arena in the snow. */
@@ -158,7 +164,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   const far = (kind: string): number => (jungle ? (UNDERGROWTH.includes(kind) ? view.under * 1.35 : view.trees) : long ? view.wide : SMALL.includes(kind) ? view.bushes * 1.35 : view.things);
   const made = (rock?: Parameters<typeof buildScenery>[4], make?: Parameters<typeof buildScenery>[5], skip?: string[], more = {}): ReturnType<typeof buildScenery> => buildScenery(props, shade, phone, jungle || long, rock, make, skip, { far, ...more });
   const scenery = jungle ? made('damp', jungleGeometry, ['giant', 'clump'])
-    : winter || desert ? made(desert ? 'strata' : undefined, rallyGeometry(winter ?? 'sand'), hasLand() ? GROWN : [], { patch: phone ? 260 : 200, flat: phone ? ['scrub', 'parapet'] : ['scrub'] }) : scrap ? made('sand', scrapGeometry, OWN) : coast ? made('wet', coastGeometry, POSTS) : fair ? made('wet', undefined, RIDES) : rails ? made('mesa', (kind, v) => plantGeometry(kind, v, phone, phone), ['pole', 'signal'], phone ? { patch: 350, shapes: 1, flat: ['bush'] } : {}) : made(hell ? 'basalt' : sand ? 'strata' : undefined, undefined, hasLand() ? GROWN : []);
+    : winter || desert ? made(desert ? 'strata' : undefined, rallyGeometry(winter ?? 'sand'), hasLand() ? GROWN : [], { patch: phone ? 260 : 200, flat: phone ? ['scrub', 'parapet'] : ['scrub'] }) : scrap ? made('sand', scrapGeometry, OWN) : coast ? made('wet', coastGeometry, POSTS) : shire ? made('shore', undefined, hasLand() ? GROWN : []) : fair ? made('wet', undefined, RIDES) : rails ? made('mesa', (kind, v) => plantGeometry(kind, v, phone, phone), ['pole', 'signal'], phone ? { patch: 350, shapes: 1, flat: ['bush'] } : {}) : made(hell ? 'basalt' : sand ? 'strata' : undefined, undefined, hasLand() ? GROWN : []);
   const woods = hasLand() && props.some((p) => GROWN.includes(p.kind)) ? new Trees(props.flatMap((p) => (GROWN.includes(p.kind) ? [grown(p, shade)] : [])), { fine: phone ? 22 : lush ? 60 : grand ? 46 : thick ? 28 : 22, reach: Math.min(view.trees, 650), tint: new THREE.Color(1.25, 1.3, 0.45) }) : null;
   const strips = buildStrips(track);
   /** The place of each tree in `woods`. */
@@ -185,7 +191,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
     o.matrixAutoUpdate = false;
   });
 
-  function canyon(river = true): { add: THREE.Object3D[]; small: THREE.Object3D[]; water: Stage['water']; around: Stage['around']; sky: THREE.Group; foot: V3 | null; arrive: Stage['arrive']; tick: (t: number, camera: THREE.Camera) => void; fell?: Stage['fell']; timed?: Stage['timed']; bump?: Stage['bump']; turf?: Turf | null } {
+  function canyon(river = true): { add: THREE.Object3D[]; small: THREE.Object3D[]; water: Stage['water']; around: Stage['around']; sky: THREE.Group; foot: V3 | null; arrive: Stage['arrive']; tick: (t: number, camera: THREE.Camera) => void; fell?: Stage['fell']; timed?: Stage['timed']; bump?: Stage['bump']; cows?: Stage['cows']; turf?: Turf | null } {
     const sky = buildSky(true, track);
     const water = river ? buildWater(track, cliffs, props, shade, bed) : null;
     const dressing = river ? buildDressing(track) : null;
@@ -231,27 +237,28 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
     };
   }
   function wide(): ReturnType<typeof canyon> {
-    const sky = quay ? harbourSky() : hell ? hellSky() : scrap ? scrapSky() : coast ? coastSky() : fair ? carnivalSky() : rails ? runawaySky() : winter ? winterSky(winter) : sand || yard || desert ? dunesSky() : plain ? buildPlainSky() : buildAlps();
+    const sky = quay ? harbourSky() : hell ? hellSky() : scrap ? scrapSky() : coast ? coastSky() : fair ? carnivalSky() : rails ? runawaySky() : winter ? winterSky(winter) : shire ? buildSky(false) : sand || yard || desert ? dunesSky() : plain ? buildPlainSky() : buildAlps();
     const rides = fair ? carnivalThings(track, phone) : null;
-    const tiles = buildTiles(track, shade, view.ground, !phone, quay ? harbourGround(track, quay.lamps) : hell ? hellGround(track) : yard ? yardGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : winter ? winterGround(track) : desert ? dunesGround(track, undefined, [22, 75], roadKinds(track, [['stones'], ['rock'], ['soft'], []])) : sand ? dunesGround(track) : scrap ? scrapGround(track) : coast ? coastGround(track, props) : rides ? carnivalGround(track, rides.pools) : rails ? runawayGround(track) : undefined, coast ? sunken : undefined);
+    const tiles = buildTiles(track, shade, view.ground, !phone, quay ? harbourGround(track, quay.lamps) : hell ? hellGround(track) : yard ? yardGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : winter ? winterGround(track) : shire ? killardGround(track) : desert ? dunesGround(track, undefined, [22, 75], roadKinds(track, [['stones'], ['rock'], ['soft'], []])) : sand ? dunesGround(track) : scrap ? scrapGround(track) : coast ? coastGround(track, props) : rides ? carnivalGround(track, rides.pools) : rails ? runawayGround(track) : undefined, coast ? sunken : undefined);
     // The ground already knows the shade of the piles, but the piles themselves stand above it.
     const city = scrap ? scrapThings(props, new Shade(track, cliffs), phone) : null;
     const shore = coast ? coastThings(track, props, bed, phone) : null;
+    const point = shire ? killardThings(track, bed, phone) : null;
     const line = rails ? runawayThings(track, phone) : null;
     const water = rails ? buildWater(track, cliffs, props, shade, bed, RIVER_TINT, { x: 1e6, z: 0 }, stream()) : null;
     const lava = plain && !hell ? buildLava(track) : null;
     const air = hell ? hellAir(track, phone) : sand || desert ? dunesAir(track, phone) : null;
-    const more = quay ? quay.add : hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : yard ? yardThings(track) : frost ? [frostWater(track)] : sand ? [...sand.add, ...dunesStacks(track, shade, phone), air] : desert ? [air] : winter === 'alps' ? [coastLines(track, { ways: 'stage', edges: false, middle: '#e9ecea', on: (p) => (p.mix?.[0] ?? 0) > 0.8 })] : city ? city.add : shore ? [coastLines(track), ...shore.add] : rides ? [carnivalPaint(track), ...rides.add] : line ? [water!.mesh, runawayPaint(track), ...line.add] : [lava?.mesh];
+    const more = quay ? quay.add : hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : yard ? yardThings(track) : frost ? [frostWater(track)] : sand ? [...sand.add, ...dunesStacks(track, shade, phone), air] : desert ? [air] : winter === 'alps' ? [coastLines(track, { ways: 'stage', edges: false, middle: '#e9ecea', on: (p) => (p.mix?.[0] ?? 0) > 0.8 })] : city ? city.add : shore ? [coastLines(track), ...shore.add] : rides ? [carnivalPaint(track), ...rides.add] : line ? [water!.mesh, runawayPaint(track), ...line.add] : point ? point.add : [lava?.mesh];
     // Down in the valley of the ski mountain the snow has gone, and the coast is green all the way.
-    const turf = thick && (coast || id === 'snowpark') ? new Turf(track, shade, coast ? '#3a4230' : '#4f8a16', coast ? '#8a8a5e' : '#b4d84a', thick) : null;
+    const turf = thick && (coast || shire || id === 'snowpark') ? new Turf(track, shade, coast ? '#3a4230' : shire ? '#3c6418' : '#4f8a16', coast ? '#8a8a5e' : shire ? '#a3ae54' : '#b4d84a', thick) : null;
     const summit = track.main.samples[0].y;
     return {
-      add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : scrap ? scrapPiste(track) : coast ? coastPiste(track) : fair ? carnivalPiste(track) : rails ? runawayPiste(track) : buildPiste(track), ...more.filter((o) => !!o), ...(turf ? [turf.group] : [])], small: [...(air ? [air] : city?.glow ?? quay?.small ?? shore?.small ?? rides?.small ?? line?.small ?? []), ...(turf ? [turf.group] : [])], turf, water, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
+      add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : scrap ? scrapPiste(track) : coast ? coastPiste(track) : fair ? carnivalPiste(track) : rails ? runawayPiste(track) : shire ? killardPiste(track) : buildPiste(track), ...more.filter((o) => !!o), ...(turf ? [turf.group] : [])], small: [...(air ? [air] : city?.glow ?? quay?.small ?? shore?.small ?? rides?.small ?? line?.small ?? []), ...(turf ? [turf.group] : [])], turf, water, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
       around: (eye) => {
         sky.position.copy(eye);
         // From the top of the ski mountain people look down on the other mountains. From the bottom they look up at them.
         if (frost) sky.position.y -= 60;
-        else if (!plain && !winter && !desert && !sand && !quay && !scrap && !coast && !fair && !rails) sky.position.y -= 190 * Math.min(1, eye.y / summit);
+        else if (!plain && !winter && !desert && !sand && !quay && !scrap && !coast && !fair && !rails && !shire) sky.position.y -= 190 * Math.min(1, eye.y / summit);
         // Only what is near is drawn, because these maps are long.
         for (const m of [...scenery.group.children as THREE.InstancedMesh[], ...city?.piles ?? [], ...line?.near ?? []]) m.visible = m.boundingSphere!.distanceToPoint(eye) < view.wide;
       },
@@ -261,19 +268,20 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
         city?.tick(t);
         hellTick(t);
         shore?.tick(camera.position);
+        point?.tick(t);
         turf?.tick(camera.position, t);
         tiles.tick(camera.position);
       },
-      timed: quay ? (time, eye) => quay.timed(time, eye, fx) : shore ? (time, eye) => shore.timed(time, eye, fx) : rides ? (time, eye, race) => rides.timed(time, race ?? null, eye, fx) : line ? (time, eye, race) => line.timed(time, race ?? null, eye, fx) : undefined, bump: rides?.bump,
+      timed: quay ? (time, eye) => quay.timed(time, eye, fx) : shore ? (time, eye) => shore.timed(time, eye, fx) : rides ? (time, eye, race) => rides.timed(time, race ?? null, eye, fx) : line ? (time, eye, race) => line.timed(time, race ?? null, eye, fx) : point ? (time, eye, race) => point.timed(time, eye, race ?? null, fx) : undefined, bump: rides?.bump, cows: point?.cows.hits,
     };
   }
-  const air: Air = { ...DAY, ...(jungle ? JUNGLE : quay ? HARBOUR : hell ? HELL : frost ? FROST : winter ? WINTER[winter] : sand || yard || desert ? SAND : scrap ? SCRAP : coast ? COAST : fair ? CARNIVAL : rails ? RUNAWAY : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) };
+  const air: Air = { ...DAY, ...(jungle ? JUNGLE : quay ? HARBOUR : hell ? HELL : frost ? FROST : winter ? WINTER[winter] : sand || yard || desert ? SAND : scrap ? SCRAP : coast ? COAST : fair ? CARNIVAL : rails ? RUNAWAY : shire ? KILLARD : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) };
   // The forest ends at rings of trees, and the haze hides where they stand.
   const clear = jungle ? Math.min(1.2, view.clear) : view.clear;
   air.fog = [air.fog[0] * clear, air.fog[1] * clear];
   return {
     id, track, props, shade, fx, group, scenery, woods, sky: parts.sky, air, foot: parts.foot, arrive: parts.arrive, around: parts.around,
-    small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell, bump: parts.bump, landed,
+    small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell, bump: parts.bump, cows: parts.cows, landed,
     topple: (i, vel) => {
       const p = props[i];
       const wood = woodOf(p);
