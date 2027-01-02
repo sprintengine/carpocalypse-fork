@@ -465,3 +465,73 @@ test('somebody who came during an open match can take the party back to its own 
   b.ask({ t: 'apart' });
   expect(b.room()).toMatchObject({ match: null, bots: 'easy', plan: [{ map: 'canyon' }, { map: 'jungle' }] });
 });
+
+test('when the clock has run out, whoever is ready can start without the others, who can still jump in', () => {
+  const { people: [a, b, c], run, race } = party(3);
+  a.ask({ t: 'ready' }, { t: 'anyway' });
+  b.ask({ t: 'ready' });
+  run(20);
+  // It is too early for that.
+  a.ask({ t: 'anyway' });
+  expect(a.room().left).toBeNull();
+  run(11);
+  c.ask({ t: 'anyway' });
+  expect(a.room()).toMatchObject({ clock: 0, left: null });
+  a.ask({ t: 'anyway' });
+  expect(c.room().left).toBe(5000);
+  // Somebody who was ready has seen something and wants to wait after all.
+  b.ask({ t: 'ready', on: false });
+  expect(a.room().left).toBeNull();
+  b.ask({ t: 'ready' });
+  run(10);
+  expect(race()).toBeNull();
+  a.ask({ t: 'anyway' });
+  run(5.1);
+  expect([a, b, c].map((p) => p.starts().length)).toEqual([1, 1, 0]);
+  expect(race()!.racers[2]).toMatchObject({ bot: true, remote: false });
+  expect(c.room()).toMatchObject({ racing: true, late: true });
+  run(5);
+  c.ask({ t: 'jump' });
+  expect(c.starts()).toHaveLength(1);
+  expect(c.room().racing).toBe(true);
+});
+
+test('whoever gets ready in time is in the race that the others wanted to start without them', () => {
+  const { people: [a, b, c], run } = party(3);
+  a.ask({ t: 'ready' });
+  run(31);
+  a.ask({ t: 'anyway' });
+  run(2);
+  b.ask({ t: 'ready' });
+  run(3.1);
+  expect([a, b, c].map((p) => p.starts().length)).toEqual([1, 1, 0]);
+});
+
+test('after a race a party can start without whoever holds it up, and whoever only looks at the results comes along', () => {
+  const { people: [a, b, c], run, finish } = after(3);
+  c.ask({ t: 'hold', on: true });
+  run(20);
+  a.ask({ t: 'ready' });
+  run(20);
+  expect(a.room()).toMatchObject({ clock: 0, left: null });
+  a.ask({ t: 'anyway' });
+  run(5.1);
+  expect([a, b, c].map((p) => p.starts().length)).toEqual([2, 2, 1]);
+  // Nothing of that is left for the next race.
+  finish();
+  c.ask({ t: 'hold', on: true });
+  a.ask({ t: 'ready' });
+  run(40);
+  expect(a.room()).toMatchObject({ racing: false, left: null });
+});
+
+test('a party can start without somebody whose connection was lost just now', () => {
+  const { h, people: [a, b, c], run, race } = party(3);
+  for (const p of [a, b]) p.ask({ t: 'ready' });
+  run(31);
+  h.lost(c.send);
+  a.ask({ t: 'anyway' });
+  run(5.1);
+  expect([a, b].map((p) => p.starts().length)).toEqual([1, 1]);
+  expect(race()!.racers[2].bot).toBe(true);
+});
