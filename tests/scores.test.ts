@@ -183,6 +183,6 @@ test('whoever still drives when a convoy is decided has lost, and the bots as we
   expect(got[0].scores).toHaveLength(on.racers.length);
   expect(got[0].scores.find((s) => !s.bot)).toMatchObject({ name: 'Max', won: false });
   // Only one crew wins, and all of it.
-  expect(got[0].scores.filter((s) => s.won)).toHaveLength(on.racers.filter((r) => sides[r.id] === 0).length);
+  expect(got[0].scores.filter((s) => s.won)).toHaveLength(sides.filter((s) => s === mine).length);
   room.close();
 });
