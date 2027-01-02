@@ -332,6 +332,11 @@ export class Link {
     this.ask({ t: 'ready', on });
   }
 
+  /** Starts without whoever is not ready, once their time is up. */
+  anyway(): void {
+    this.ask({ t: 'anyway' });
+  }
+
   /** Keeps the party from starting while this player changes something. */
   hold(on: boolean): void {
     this.ask({ t: 'hold', on });

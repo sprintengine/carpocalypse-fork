@@ -1060,6 +1060,10 @@ $('#start').addEventListener('click', () => {
   else if (l?.left != null) link?.ready();
   else link?.go();
 });
+$('#anyway').addEventListener('click', () => {
+  sound.start();
+  if (!menu.turned) link?.anyway();
+});
 $('#onward').addEventListener('click', () => {
   sound.start();
   if (!link) return onward('garage');
@@ -1322,6 +1326,7 @@ onPress('#again', () => {
   sound.start();
   const l = link && menu.lobby;
   if (l && l.match === null && performance.now() - againAt < 600) return;
+  if (behind()) return link!.jump();
   waits = !!l && l.match === null && l.ready[l.you];
   if (waits) return link!.ready(false);
   sure = true;
@@ -1330,6 +1335,9 @@ onPress('#again', () => {
     readyUp(link);
   });
 });
+onPress('#without', () => link?.anyway());
+/** The party has started without this player, who still looks at the results and can jump in. */
+const behind = (): boolean => !!link && !link.following && !!menu.lobby?.racing && menu.lobby.match === null && menu.lobby.late;
 onPress('#other', () => {
   if (!link) {
     return busily(raced.map, () => {
@@ -1425,9 +1433,11 @@ function upcoming(now: number, dt: number): void {
   const again = $<HTMLButtonElement>('#again');
   const [ready, own] = [!!link && !!menu.lobby?.ready[menu.lobby.you], !!link && menu.lobby?.match === null];
   again.disabled = ready && !own;
-  if (again.classList.contains('undo') !== (ready && own)) againAt = now;
+  const label = own ? (behind() ? ROOM.jumpIn : ready ? AFTER.unready : AFTER.ready) : ready ? AFTER.ready : AFTER.startNow;
+  if (again.classList.contains('undo') !== (ready && own) || (label === ROOM.jumpIn) !== (again.textContent === ROOM.jumpIn)) againAt = now;
+  $('#without').hidden = !link || !menu.tired;
   again.classList.toggle('undo', ready && own);
-  set('#again', own ? (ready ? AFTER.unready : AFTER.ready) : ready ? AFTER.ready : AFTER.startNow);
+  set('#again', label);
   set('#other', link ? AFTER.changeVehicle : AFTER.raceAgain);
   const id = next?.map ?? null;
   if (id !== coming) [coming, comingAt] = [id, now];

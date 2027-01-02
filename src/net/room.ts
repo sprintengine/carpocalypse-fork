@@ -152,8 +152,10 @@ export class Room {
   private goAt: number | null = null;
   /** After a race of a party: when the next one starts by itself, unless somebody holds it up. */
   private dueAt: number | null = null;
-  /** What the countdown of a party runs for: all are ready, or their time to pick runs out. */
-  private why: 'ready' | 'due' | null = null;
+  /** What the countdown of a party runs for: all are ready, those who are ready start without the others, or their time to pick runs out. */
+  private why: 'ready' | 'anyway' | 'due' | null = null;
+  /** Somebody has had enough of waiting for those who are not ready. */
+  private anyway = false;
   /** When the clock of a party runs out, and whether people have been told that it has. */
   private hurryAt: number | null = null;
   private rung = false;
@@ -231,7 +233,7 @@ export class Room {
   /** Whoever changes what a party plays is not ready while they do. During a race it stays, and among strangers nobody decides alone. */
   private changes(p: Player): boolean {
     if (this.race || this.open) return false;
-    p.ready = false;
+    this.wait(p);
     Object.assign(p, { holds: true, drivesTo: Infinity });
     this.gate();
     return true;
@@ -553,7 +555,7 @@ export class Room {
     if (data.t === 'hold') {
       if (this.open || this.race) return;
       Object.assign(p, { holds: !!data.on, drivesTo: Infinity });
-      if (p.holds) p.ready = false;
+      if (p.holds) this.wait(p);
       this.gate();
       return this.tellRoom();
     }
@@ -602,10 +604,16 @@ export class Room {
     } else if (data.t === 'ready') {
       // Whoever has finished or is out can be ready before the others are there.
       if (this.race ? !this.through(p) : this.open && this.goAt === null) return;
-      p.ready = data.on !== false;
+      if (data.on === false) this.wait(p);
+      else p.ready = true;
       Object.assign(p, { holds: !p.ready, drivesTo: Infinity });
       if (p.ready) p.watch = 'no';
       if (p.ready && !this.race) this.hurry();
+      this.gate();
+      this.tellRoom();
+    } else if (data.t === 'anyway') {
+      if (this.open || this.race || !p.ready || this.hurryAt === null || !this.rung) return;
+      this.anyway = true;
       this.gate();
       this.tellRoom();
     } else if (data.t === 'pit') {
@@ -630,6 +638,17 @@ export class Room {
       }
       this.tellRoom();
     }
+  }
+
+  /** Somebody is not ready any more. Whoever takes that back wants all the others to wait, too. */
+  private wait(p: Player): void {
+    if (p.ready) this.anyway = false;
+    p.ready = false;
+  }
+
+  /** Whom a party starts without. After a race that is only whoever keeps the next one from starting. */
+  private absent(p: Player): boolean {
+    return this.anyway && (!p.send || (!p.ready && (p.holds || this.dueAt === null)));
   }
 
   /** Tells everybody what is fitted to somebody now. Whoever said so themselves hears it as well, which changes nothing. */
@@ -684,17 +703,17 @@ export class Room {
 
   /**
    * A party waits until everybody in it is ready, also for somebody whose connection was lost just now. After a race it only waits for whoever is changing
-   * something, and starts by itself when the time to pick is over. The answer is whether that has changed anything.
+   * something, and starts by itself when the time to pick is over. Once their clock has run out, somebody who is ready can start without the others. The answer is whether that has changed anything.
    */
   private gate(): boolean {
     if (this.open || this.race) return false;
     const here = this.size > 0 && this.players.every((p) => p.send);
-    const why = here && this.players.every((p) => p.ready) ? 'ready' : here && this.dueAt !== null && !this.players.some((p) => p.holds) ? 'due' : null;
+    const why = here && this.players.every((p) => p.ready) ? 'ready' : this.anyway && this.players.some((p) => p.ready && p.send) ? 'anyway' : here && this.dueAt !== null && !this.players.some((p) => p.holds) ? 'due' : null;
     if (why === this.why) return false;
     const { goAt } = this;
     this.why = why;
     this.busy = false;
-    if (why === 'ready') {
+    if (why === 'ready' || why === 'anyway') {
       this.closeVote();
       // Nobody can change the mind of somebody who is alone.
       this.count(this.size > 1 ? SET : 0);
@@ -749,6 +768,8 @@ export class Room {
   private start(): void {
     this.closeVote();
     this.busy = false;
+    const without = this.players.filter((p) => this.absent(p));
+    this.anyway = false;
     this.goAt = this.hurryAt = this.dueAt = this.why = null;
     for (const p of this.players) Object.assign(p, { ready: false, holds: false, drivesTo: Infinity, watch: 'no' });
     this.doneAt = null;
@@ -778,8 +799,11 @@ export class Room {
       Object.assign(p, { id, spell: (p.spell + 1) % 256, heardAt: this.last, stamp: 0, stampAt: this.last, mine: null });
       this.had.set(p.token, id);
       this.race!.racers[id].remote = true;
-      this.begin(p);
+      // A bot drives for whoever was not ready, until they jump in.
+      if (without.includes(p)) this.quit(p);
+      else this.begin(p);
     });
+    if (without.length) this.tellRoom();
   }
 
   private drop(gone: (p: Player) => boolean): boolean {
