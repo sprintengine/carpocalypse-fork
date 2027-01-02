@@ -98,7 +98,7 @@ function heightOn({ path = [[0, 0]] }: Jump, d: number): number {
 /** The ramps that stand on open ground, as length, half width and height, from the lowest to the highest. Those of the same size are here once. */
 export const SIZES: [long: number, half: number, high: number][] = [
   [14, 6, 2.8], [14, 5.5, 3], [14, 6, 3], [15, 6.5, 3], [14, 5.5, 3.2], [15, 5.5, 3.2], [15, 6, 3.2], [15, 5.5, 3.4], [15, 6, 3.4],
-  [16, 5.5, 3.4], [16, 6, 3.4], [15, 5.5, 3.6], [17, 6, 3.6], [16, 6, 3.8], [13, 6.5, 4.4], [16, 6.5, 4.6], [19, 8, 5.2], [20, 5, 6.2],
+  [16, 5.5, 3.4], [16, 6, 3.4], [12, 5.5, 3.5], [13, 5.5, 3.5], [15, 5.5, 3.6], [17, 6, 3.6], [16, 6, 3.8], [13, 6.5, 4.4], [16, 6.5, 4.6], [19, 8, 5.2], [20, 5, 6.2],
 ];
 /** They stand in three columns, and all of them throw people towards +X. */
 export const KICKS: Kick[] = SIZES.map(([long, half, high], i) => [-100 + (i % 3) * 118, 154 + Math.floor(i / 3) * 29, 0, long, half, high]);

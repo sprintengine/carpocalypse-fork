@@ -399,6 +399,13 @@ Row and down the last straight to the green light of the evacuation zone. Alleys
 and two short cuts lead through the bends. Each of them leaves out a checkpoint, so they are for the jeeps. While you work on the game, open it with `/?map=scrapyard` at the end of the address of
 `npm run dev`. Any other map opens the same way. The normal build ignores it.
 
+### Plague Harbour
+
+A map for infected. Stacks of containers make a maze beside the sea, and four cranes set single yellow containers down across its lanes. Every 22 seconds some of them move, so one way closes and another opens.
+A horn and red lights say four seconds before where one will come down. Whoever still stands there is thrown off their vehicle, to the side.
+Three gangways lead to the ship that brought the plague, ramps lead over the low containers and over the dry dock, and the shed in the north has five doors. Nobody can wait on top of a container: after a moment there they are put back on the ground.
+The small map shows the yellow containers, and in red where they go next.
+
 ### The test yard
 
 There is a test yard for trying out how things drive. It has every kind of ground, every jump and every size of ramp that
@@ -473,6 +480,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/teams.ts` holds what every game between two teams has in common: health, rams, wrecks, new starts and the end of a match. With friends only the server decides.
   `flags.ts` adds the rules of capture the flag, and `hill.ts` those of King of the Hill. `hills.ts` lists where the ring goes, which follows from the seed and the time, so nobody has to send it.
   `nav.ts` finds the way over an arena. `raiders.ts` drives the bots in capture the flag, and `keepers.ts` those in King of the Hill.
+- `src/sim/cranes.ts` says where each crane and each container of Plague Harbour is, which follows from the time of the race, so nobody has to send it. `nav.ts` works out the ways for every step in advance, and bots use those that are open. `src/render/harbour.ts` draws the sky, the ground, the sea and the containers, and `harbourworks.ts` everything else.
 - `src/sim/rules.ts` is what every game answers that is more than a plain race, and `src/sim/roads.ts` lists those that are played on roads. `out.ts` takes whoever is out off the road,
   and `src/watch.ts` picks whom they watch, also after their own race. `src/net/room.ts` decides how long a race goes on for that.
 - `src/sim/chasm.ts` digs the cliff at the end of the road into a map that goes one way. The `cliff` of a map says how many metres behind the finish line that is. No road that people race on changes, and rocks and trees get their places as if the cliff was not there.

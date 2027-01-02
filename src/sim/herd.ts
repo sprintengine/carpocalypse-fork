@@ -1,5 +1,6 @@
 import { between } from './cast';
 import { tideAt } from './arena';
+import type { Nav } from './nav';
 import type { Infected } from './infected';
 import { clamp } from './noise';
 import { Pilot, type Goal, type Mind as Base } from './pilot';
@@ -34,14 +35,14 @@ const BOMB = 6;
 export class Herd extends Pilot<Mind> {
   private readonly havens: [number, number][];
   /** The ways to them that they still have to learn, dry ones and others. */
-  private readonly unknown: [x: number, z: number, dry: boolean][];
+  private readonly unknown: [nav: Nav, x: number, z: number, dry: boolean][];
   /** When they learnt the last one. */
   private learnt = -Infinity;
 
   constructor(race: Race, private readonly plague: Infected, rand: () => number) {
     super(race, plague, rand, (r, mind) => ({ ...mind, to: null, after: null, until: -9, pace: 60, wits: between(race.bite, 0.35 * (r.mind?.sly ?? 0.5), 0.25 + 0.65 * (r.mind?.sly ?? 0.5)) }));
     this.havens = plague.spots;
-    this.unknown = [false, true].flatMap((dry) => this.havens.map(([x, z]): [number, number, boolean] => [x, z, dry]));
+    this.unknown = plague.ways.list.flatMap((nav) => [false, true].flatMap((dry) => this.havens.map(([x, z]): [Nav, number, number, boolean] => [nav, x, z, dry])));
   }
 
   moved(r: Racer): void {
@@ -54,7 +55,10 @@ export class Herd extends Pilot<Mind> {
     const { time } = this.race;
     if (this.unknown.length && time > this.learnt && this.plague.held(r)) {
       this.learnt = time;
-      while (this.unknown.length && !this.plague.nav.learn(...this.unknown.shift()!));
+      while (this.unknown.length) {
+        const [nav, ...to] = this.unknown.shift()!;
+        if (nav.learn(...to)) break;
+      }
     }
     super.drive(r);
   }

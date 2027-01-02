@@ -134,6 +134,7 @@ export const TEXT = {
     dunes: { name: 'Titan Dunes', line: 'Deep sand and giant bones. Do not get stuck.' },
     ember: { name: 'Ember Pit', line: 'Two teams, lakes of lava. Push them in.' },
     frost: { name: 'Frostbite Lake', line: 'The ice breaks. Make it break under them.' },
+    harbour: { name: 'Plague Harbour', line: 'The cranes move the maze. The ship brought the plague.' },
     gulch: { name: 'Geyser Gulch', line: 'Two forts. The geysers throw you sky high.' },
     jungle: { name: 'Drowned Jungle', line: 'Climb the cliff. Jump off it. Do not hit a tree.' },
     runaway: { name: 'Runaway Train', line: 'Beat the train, or jump over it.' },
