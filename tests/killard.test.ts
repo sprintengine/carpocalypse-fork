@@ -1,17 +1,19 @@
 import { expect, test } from 'vitest';
+import { DT, initPhysics, Race } from '../src/sim/race';
 import { trackOf } from '../src/sim/maps';
-import { offPad, PAD } from '../src/sim/maps/killard/survey';
+import { BURNEY, END, offPad, PAD } from '../src/sim/maps/killard/survey';
 import { WATER_Y } from '../src/sim/track';
 import { mistakes } from './maps/check';
 
 const track = trackOf('killard');
 
-test('the roads of the headland have no mistakes in them', () => {
-  expect(mistakes(track)).toEqual([]);
+test.each(['killard', 'killardloop'] as const)('the roads of %s have no mistakes in them', (id) => {
+  expect(mistakes(trackOf(id))).toEqual([]);
 });
 
-test('no house, rock or bunker reaches into a road', () => {
-  const spots = track.routes.flatMap((r) => r.samples.map((p) => ({ x: p.x, z: p.z, half: p.half, name: r.name })));
+test.each(['killard', 'killardloop'] as const)('no house, rock or bunker reaches into a road of %s', (id) => {
+  const track = trackOf(id);
+  const spots = track.routes.flatMap((r) => r.samples.filter((p) => p.solid).map((p) => ({ x: p.x, z: p.z, half: p.half, name: r.name })));
   for (const solid of track.map.solids!) {
     const corners = Array.from({ length: solid.length / 3 }, (_, i) => [solid[i * 3], solid[i * 3 + 2]]);
     const near = spots.filter((p) => Math.hypot(p.x - corners[0][0], p.z - corners[0][1]) < 60);
@@ -36,3 +38,29 @@ test('the radar station is level, and the road goes through it', () => {
   expect(on.length * track.routes[0].step).toBeGreaterThan(110);
   for (let x = -60; x <= 50; x += 10) for (let z = -35; z <= 35; z += 10) expect(Math.abs(track.heightAt(PAD.x + x, PAD.z + z) - PAD.y)).toBeLessThan(0.5);
 });
+
+test('whoever goes fast and straight over the last ramp flies into the hole with the sea in it, and whoever does not smashes on the rocks', async () => {
+  await initPhysics();
+  const race = new Race(track, ['jeep', 'buggy', 'truck', 'jeep'], 4, 1, 4);
+  race.time = 100;
+  const road = track.routes.reduce((a, b) => (b.s1 > a.s1 ? b : a));
+  race.racers.forEach((r, i) => {
+    r.bot = false;
+    // The last one is slow, and turned a little too far to the left.
+    const slow = i === 3;
+    const p = road.samples[road.samples.length - 1 - Math.round((slow ? 26 : 40 + i * 14) / road.step)];
+    r.vehicle.place({ x: p.x, y: p.y + 1, z: p.z + (slow ? -5 : i * 1.5) }, Math.PI / 2 + (slow ? 0.3 : 0), slow ? 14 : 41);
+    Object.assign(r, { route: road, s: p.s, progress: race.goal + 5, finishedAt: 100, wait: 0 });
+  });
+  for (let t = 0; t < 24; t += DT) {
+    for (const r of race.racers) Object.assign(r.controls, { throttle: 1, steer: 0 });
+    race.step();
+    race.events = [];
+  }
+  expect(race.racers.map((r) => !!r.plunge?.holed)).toEqual([true, true, true, false]);
+  for (const r of race.racers) expect(r.plunge?.done, `${r.id}`).toBe(true);
+  const { pos } = race.racers[0].vehicle;
+  expect(Math.hypot(pos.x - BURNEY.x, pos.z - BURNEY.z)).toBeLessThan(BURNEY.wide + 2);
+  expect(track.heightAt(END.x - 6, END.z) - track.heightAt(BURNEY.x - BURNEY.wide - 6, BURNEY.z)).toBeGreaterThan(40);
+  race.dispose();
+}, 60_000);

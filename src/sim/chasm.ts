@@ -1,4 +1,5 @@
 import { clamp, lerp, noise, rng, smoothstep } from './noise';
+import type { MapData } from './maps/map';
 import { ROCK_VARIANTS } from './props';
 import type { Route, Sample, Track } from './track';
 import type { Q4, V3 } from './vec';
@@ -74,6 +75,8 @@ export interface Chasm {
   cos: number;
   /** Half of the size of the map. */
   map: { x: number; z: number };
+  /** The hole that people try to hit, on a map that has its own land there in place of the cliff. */
+  hole?: MapData['hole'];
 }
 
 export const toLocal = (c: Chasm, x: number, z: number): [x: number, z: number] => {
@@ -84,6 +87,7 @@ export const toWorld = (c: Chasm, x: number, z: number): [x: number, z: number] 
 
 /** How high the floor of the cliff is at a place, or null anywhere else. */
 export function floorOf(c: Chasm, x: number, z: number): number | null {
+  if (c.hole) return null;
   const [a, b] = toLocal(c, x, z);
   if (b > LAND.from && b <= 0 && Math.abs(a) < LIP) return c.at.y;
   return b > 0 && b < LAND.to && Math.abs(a) < GULLY + 16 ? c.at.y + cliffAt(a, b) : null;
@@ -98,7 +102,7 @@ export function bare(track: Track, a: number, b: number): boolean {
   return y < track.onceAt(x, z) + 0.4 && y > track.landAt(x, z) - 0.5;
 }
 /** The boulders of the cliff of a map. */
-export const stonesOf = (track: Track): readonly Stone[] => boulders().filter((s) => bare(track, s.x, s.z));
+export const stonesOf = (track: Track): readonly Stone[] => (track.chasm!.hole ? [] : boulders()).filter((s) => bare(track, s.x, s.z));
 
 /** How far the land around the cliff is lifted to the height of its edge, in metres, so that the cliff is as deep on every map. */
 const SHELF = { full: 105, none: 200, under: 1.5, /** On the map itself only the land right beside the edge, or people would race on other land than before. */ map: { full: 44, none: 70, back: 20 } };
@@ -124,6 +128,23 @@ export const BOX = { half: 108, long: LAND.to + SHELF.none - 8 };
 /** The last road, and what is left of it: its samples up to the edge, and where it ends. */
 export interface Cut { road: Route; samples: Sample[]; s1: number }
 
+/** Where a map has its own land after the edge, only the ground that the road took with it goes away, so that the edge is a clean one. */
+function trim(track: Track, c: Chasm): Map<number, number> {
+  const { halfX, halfZ, nx, nz, cell } = track.world;
+  const changed = new Map<number, number>();
+  for (let ix = 0; ix <= nx; ix++) for (let iz = 0; iz <= nz; iz++) {
+    const [x, z] = [ix * cell - halfX, iz * cell - halfZ];
+    const [a, b] = toLocal(c, x, z);
+    if (b <= 1 || b > 24 || Math.abs(a) > 30) continue;
+    const k = ix * (nz + 1) + iz;
+    const [was, y] = [track.heights[k], track.map.land(x, z, Infinity)];
+    if (was - y < 0.01) continue;
+    changed.set(k, was);
+    track.heights[k] = y;
+  }
+  return changed;
+}
+
 /**
  * Ends the road `past` metres behind the finish line, and cuts the cliff there. The road that people race on does not change. It says which
  * corners of the land are different now, and how they were before, because the trees and the rocks are placed as if nothing had happened.
@@ -133,7 +154,8 @@ export function dig(track: Track, past: number): { chasm: Chasm; changed: Map<nu
   const last = track.routes.reduce((a, b) => (b.s1 > a.s1 ? b : a));
   const end = track.sampleAt(last, track.placeOf(track.distance(1)) + past);
   const yaw = Math.atan2(end.tx, end.tz);
-  const c: Chasm = { at: { x: end.x, y: Math.round(end.y * 64) / 64, z: end.z }, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), map: { x: halfX, z: halfZ } };
+  const c: Chasm = { at: { x: end.x, y: Math.round(end.y * 64) / 64, z: end.z }, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), map: { x: halfX, z: halfZ }, hole: track.map.hole };
+  if (c.hole) return { chasm: c, changed: trim(track, c), cut: { road: last, samples: last.samples.slice(0, last.samples.indexOf(end) + 1), s1: end.s } };
   const roads = track.routes.filter((r) => r !== last).flatMap((r) => r.samples.filter((p) => p.solid && Math.hypot(p.x - end.x, p.z - end.z) < 700));
   const changed = new Map<number, number>();
   for (let ix = 0; ix <= nx; ix++) for (let iz = 0; iz <= nz; iz++) {
@@ -173,5 +195,6 @@ export function cleared(track: Track, x: number, z: number): boolean {
   const c = track.chasm;
   if (!c) return false;
   const [a, b] = toLocal(c, x, z);
+  if (c.hole) return b > -30 && b < 230 && Math.abs(a) < 30;
   return b > -6 && b < LAND.to && Math.abs(a) < GULLY + 24 + Math.max(0, b);
 }

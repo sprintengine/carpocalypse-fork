@@ -33,6 +33,7 @@ function landOf(track: Track): { points: Float32Array; corners: Uint32Array; sto
 
 /** Puts the cliff into the world of a race. */
 export function addChasm(world: RAPIER.World, track: Track, c: Chasm, groups: number): void {
+  if (c.hole) return;
   const turn = { x: 0, y: Math.sin(c.yaw / 2), z: 0, w: Math.cos(c.yaw / 2) };
   const rock = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(c.at.x, c.at.y, c.at.z).setRotation(turn));
   const { points, corners, stones } = landOf(track);
@@ -72,6 +73,8 @@ export interface Plunging {
   /** The wreck lies still at the bottom. */
   done: boolean;
   burns: boolean;
+  /** They flew into the hole that the map has there. */
+  holed: boolean;
 }
 
 /**
@@ -87,7 +90,7 @@ export class Plunge {
       if (r.gone || !this.race.there(r) || r === this.race.phantom?.racer) continue;
       const { pos } = r.vehicle;
       const [a, b] = toLocal(this.chasm, pos.x, pos.z);
-      if (!r.plunge && b > 1 && b < LAND.to && Math.abs(a) < LAND.half) r.plunge = { at: this.race.time, blows: 0, first: Infinity, last: -Infinity, still: 0, done: false, burns: false };
+      if (!r.plunge && b > 1 && b < LAND.to && Math.abs(a) < LAND.half) r.plunge = { at: this.race.time, blows: 0, first: Infinity, last: -Infinity, still: 0, done: false, burns: false, holed: false };
       if (r.plunge && !r.plunge.done) this.fall(r, r.plunge, b, dt);
     }
   }
@@ -100,9 +103,11 @@ export class Plunge {
     const way = v3(sin, 0, cos);
     const now = body.linvel();
     const pace = len(now);
-    let more: V3 = v3(0, -FALLS.pull * dt, 0);
-    if (!v.grounded) more = add(more, mul(v3(now.x, 0, now.z), -FALLS.air * dt));
-    if (time - p.first < SLIDES.seconds && pace < SLIDES.below && along < FOOT) more = add(more, mul(add(way, v3(0, 0.3, 0)), SLIDES.by * dt));
+    const { hole } = this.chasm;
+    let more: V3 = v3(0, hole ? 0 : -FALLS.pull * dt, 0);
+    if (hole) p.holed ||= v.pos.y < hole.mouth - 2 && Math.hypot(v.pos.x - hole.x, v.pos.z - hole.z) < hole.wide;
+    else if (!v.grounded) more = add(more, mul(v3(now.x, 0, now.z), -FALLS.air * dt));
+    if (!hole && time - p.first < SLIDES.seconds && pace < SLIDES.below && along < FOOT) more = add(more, mul(add(way, v3(0, 0.3, 0)), SLIDES.by * dt));
     if (!r.remote || p.blows) body.setLinvel(add(now, more), true);
     // Nobody is hurt by rolling over the edge, only by what comes after it.
     if (v.impact > BLOW.wheel && time - p.last > BLOW.apart && time > p.at + 0.15) this.blow(r, p, way);

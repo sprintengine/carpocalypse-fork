@@ -269,6 +269,8 @@ export interface MapData {
   strips: Strip[];
   /** So many metres behind the finish line the road ends, and the land drops away down a huge cliff. Only for a map that goes one way. See `chasm.ts`. */
   cliff?: number;
+  /** With this the land after the edge is that of the map itself, and not the usual cliff. People try to fly into a round hole in it, which is so wide around its middle. */
+  hole?: { x: number; z: number; wide: number; mouth: number };
   /** Places the scenery. */
   scatter: (kit: Scatter) => void;
   /** The shapes of the kinds of scenery that only this map has. */
