@@ -6,6 +6,7 @@ import { cauldron } from './maps/cauldron';
 import { jungle } from './maps/jungle';
 import type { MapData } from './maps/map';
 import { killard } from './maps/killard';
+import { killardloop } from './maps/killardloop';
 import { runaway } from './maps/runaway';
 import { snowpark } from './maps/snowpark';
 import { stormcoast } from './maps/stormcoast';
@@ -56,6 +57,12 @@ const PLACES = new Map<MapData, Place[]>([
     { kind: 'boulder', x: -287, z: 914, from: 40, run: 40, gone: 26 },
     { kind: 'boulder', x: -700, z: 724, from: -40, run: 40, gone: 26 },
     { kind: 'boulder', x: -30, z: -480, from: 40, run: 40, gone: 26 },
+  ]],
+  // Above the shingle at Mill Quarter, where the grass comes down to the shore, and in the field behind the farm.
+  [killardloop, [
+    { kind: 'boulder', x: -160, z: -694, from: 40, run: 40, gone: 26 },
+    { kind: 'boulder', x: 432, z: -434, from: 40, run: 40, gone: 26 },
+    { kind: 'boulder', x: -257, z: -203, from: -40, run: 40, gone: 26 },
   ]],
   [carnival, [{ kind: 'wheel' }]],
   [runaway, [{ kind: 'train' }]],

@@ -11,9 +11,9 @@ import type { Gap, Ground, MapData, P, Way } from './map';
  */
 const GROUND = 6;
 /** The ground is drawn in tiles, so both have to be multiples of `COARSE` in `src/render/snow.ts`. */
-const HALF: [number, number] = [230, 860];
+const HALF: [number, number] = [230, 920];
 /** Where the flat ground ends in the north and in the south. */
-const [NORTH, SOUTH] = [-854, 324];
+const [NORTH, SOUTH] = [-910, 324];
 /** Every road runs along X, from here to the same distance on the other side. */
 export const REACH = 198;
 const LONG = REACH * 2;
@@ -89,6 +89,9 @@ export const JUMPS: Jump[] = [
   { name: 'Killard cliff road', z: -782, more: {}, gap: { d: 150, length: 30, ramp: 20, rise: 3, deep: 20 } },
   { name: 'Killard drop', z: -810, more: {}, gap: { d: 230, length: 24, ramp: 18, rise: 2.2, deep: 9 }, path: [[0, 0], [125, 14.8], [230, 14.8], [254, 4.8], [274, 0.4], [284, 0]], from: 130 },
   { name: 'Killard roof', z: -838, more: { strips: [-3, 3].map((lane) => ({ d: 186, lane, top: 1.35 })) }, gap: { d: 230, length: 52, ramp: 22, rise: 3.6, deep: 0 }, path: [[0, 0], [125, 7], [230, 7], [280, 4], [300, 1.8], [318, 0]], from: 130 },
+  // Killard Loop: over the hole with the sea in it, and from the top of the bull field down to the beach.
+  { name: 'Killard hole', z: -866, more: { strips: [-2.6, 2.6].map((lane) => ({ d: 190, lane, top: 1.35 })) }, gap: { d: 230, length: 44, ramp: 20, rise: 3.4, deep: 3 }, path: [[0, 0], [125, 5.4], [230, 5.4], [274, 0.4], [300, 0]], from: 130 },
+  { name: 'Killard bull field', z: -894, more: {}, gap: { d: 230, length: 50, ramp: 18, rise: 2.4, deep: 9 }, path: [[0, 0], [125, 32], [230, 32], [280, 14], [304, 3.9], [318, 0]], from: 130 },
 ];
 /** The run-up of a jump starts here. */
 export const RUN_UP = -REACH + 8;

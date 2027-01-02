@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { shoreRocks } from '../sim/maps/killard';
+import { shoreRocks } from '../sim/maps/killard/draw';
+import type { Way } from '../sim/maps/map';
 import { SHAPES, type Ridge } from '../sim/maps/killard/rocks';
 import { ANGUS, BOUNDS, cover, HOME, HOUSES, LANES, offPad, PAD, PALMS, STATION, WALL } from '../sim/maps/killard/survey';
 import { clamp, lerp, noise, rng } from '../sim/noise';
@@ -636,12 +637,12 @@ function ridge(seed: number, phone: boolean): THREE.BufferGeometry {
   return geo;
 }
 /** The rocks of the shore, in one draw for each shape and patch of land. */
-function shoreline(phone: boolean): THREE.Object3D[] {
+function shoreline(ways: readonly Way[], phone: boolean): THREE.Object3D[] {
   const shapes = Array.from({ length: SHAPES }, (_, i) => ridge(i, phone));
   const mat = rockMaterial(1, false, 'shore');
   mat.side = THREE.DoubleSide;
   const all = new Map<string, Ridge[]>();
-  for (const q of shoreRocks()) { const key = `${q.shape},${Math.floor(q.x / 300)},${Math.floor(q.z / 300)}`; (all.get(key) ?? all.set(key, []).get(key)!).push(q); }
+  for (const q of shoreRocks(ways)) { const key = `${q.shape},${Math.floor(q.x / 300)},${Math.floor(q.z / 300)}`; (all.get(key) ?? all.set(key, []).get(key)!).push(q); }
   const [m, up] = [new THREE.Matrix4(), new THREE.Vector3(0, 1, 0)];
   return [...all.values()].map((list) => {
     const geo = shapes[list[0].shape].clone();
@@ -772,7 +773,7 @@ export function killardThings(track: Track, ground: THREE.Texture, phone: boolea
   const r = rng(31);
   // The herds stand on and beside the roads, where they are in the way.
   const places: [number, number][] = [];
-  const roads = track.routes.filter((q) => ['the back field', 'the long field', 'the coast path', 'the warren', 'benderg bay', 'the farm fields', 'guns island', 'over the island', 'the hay field', 'over the top'].includes(q.name));
+  const roads = track.routes.filter((q) => ['the back field', 'the long field', 'the coast path', 'the warren', 'benderg bay', 'the farm fields', 'guns island', 'over the island', 'the hay field', 'over the top', 'cow braes', 'bull field', 'benderg beach', 'the brae'].includes(q.name));
   for (const q of roads) for (let d = 60; d < q.samples.length * q.step - 60; d += 46 + r() * 40) {
     const herd = 2 + Math.floor(r() * (phone ? 2 : 4));
     const p: Sample = q.samples[Math.floor(d / q.step)];
@@ -785,7 +786,7 @@ export function killardThings(track: Track, ground: THREE.Texture, phone: boolea
   }
   const cows = new Cows(track, places, phone);
   return {
-    add: [sea(track, ground, phone), beyond(track), lighthouse(), station.group, ...houses(track, free), home(track), ...bounds(track, free, phone, clock), ...shoreline(phone), ...lanes(track), cows.group, coastLines(track, { ways: '', edges: false, middle: '#eceae2', on: (p) => (p.mix?.[0] ?? 0) > 0.8 })],
+    add: [sea(track, ground, phone), beyond(track), lighthouse(), station.group, ...houses(track, free), home(track), ...bounds(track, free, phone, clock), ...shoreline(track.map.net!.ways, phone), ...lanes(track), cows.group, coastLines(track, { ways: '', edges: false, middle: '#eceae2', on: (p) => (p.mix?.[0] ?? 0) > 0.8 })],
     cows, tick: station.tick,
     timed: (time, eye, race, fx) => cows.tick(time, eye, race, fx, localStorage.getItem('blood') !== 'off'),
   };
