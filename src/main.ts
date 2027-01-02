@@ -55,7 +55,6 @@ import type { Harm } from './sim/harm';
 import { drawSurfaces, quality, resendSurfaces, surfaces } from './render/surface';
 import { warm } from './render/warm';
 import type { Playing } from './playing';
-import { Plunge } from './plunge';
 import { Podium } from './podium';
 import { Rate } from './rate';
 import { Nameplate } from './nameplate';
@@ -391,10 +390,6 @@ let lost = false;
 let alarmed = false;
 const alarm = new Alarm();
 let podium: Podium | null = null;
-/** The cliff behind the finish line. Only a plain race has one. */
-let plunge: Plunge | null = null;
-/** They have been at the results of this race. */
-let resulted = false;
 /** The awards that the server gave out. This page works them out when no server runs the race. */
 let given: Award[] | null = null;
 let current: 'menu' | 'race' | 'results' = 'menu';
@@ -772,11 +767,6 @@ function clear(): void {
   crew?.dispose();
   heist?.dispose();
   slowly.stop();
-  if (plunge) {
-    scene.remove(plunge.group);
-    plunge.dispose();
-    plunge = null;
-  }
   watch = null;
   banners = teams = plague = rolling = hunt = crew = heist = tester = board = null;
   strike();
@@ -1254,17 +1244,6 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     banners = new HaulMarks(game, actors, mine, game.side(race.racers[mine]));
     scene.add(banners.group);
   }
-  if (stage.bar) stage.bar.visible = true;
-  if (race.plunges) {
-    plunge = new Plunge(race, stage.track.chasm!, actors, mine, raceSeed, stage.id, sound, lean, bendy());
-    plunge.onBoom = (at, own, near) => effects.boom(at, own, near, showing());
-    plunge.onCut = (to) => {
-      stage.arrive(to);
-      dip();
-    };
-    scene.add(plunge.group);
-    if (renderer.extensions.has('KHR_parallel_shader_compile')) prepare(plunge.group);
-  }
   seatedOf(race)?.sit(race.racers[mine], friends && late.includes(mine) ? null : 0, friends && keptFor(friends.seed)?.awake);
   if (!friends) late = [];
   mark();
@@ -1272,8 +1251,9 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   hud.begin(race, stage.id, touring ? season.splits() : null);
   showHow();
   acc = 0;
-  finishAt = emptyAt = 0;
-  paid = hurried = resulted = false;
+  finishAt = emptyAt = fellAt = 0;
+  skips = false;
+  paid = hurried = false;
   actors.draw(1, 0, camera.position);
   actors.focus(mine, focus);
   chase.begin(race.racers[mine].vehicle.fwd);
@@ -1456,10 +1436,12 @@ function upcoming(now: number, dt: number): void {
   else if (!link && rest <= 0) moveOn(() => startRace(menu.kind));
 }
 input.onView = () => {
-  if (!race || current !== 'race' || podium || plunge?.on || director) return;
+  if (!race || current !== 'race' || podium || director) return;
   chase.next();
 };
 input.onReset = () => {
+  // Nobody comes back from the cliff, so there it goes on to the results.
+  if (race?.cliff && current === 'race' && race.racers[mine].finishedAt !== null) skips = true;
   if (race && current === 'race' && race.time > 0) race.reset(race.racers[mine]);
   if (!race?.practice) return;
   tester?.reset();
@@ -1483,41 +1465,8 @@ function pay(): void {
   garage.earn(won, raceSeed);
 }
 
-/** Goes from the finish line to the cliff, and from there to the others. */
-function jump(): void {
-  if (!plunge || !race || current !== 'race') return;
-  if (plunge.ready && !paid) {
-    plunge.begin(stage, camera);
-    set('#big', '');
-  }
-  if (!plunge.over || paid) return;
-  // They are done with the race now, and watch the others.
-  input.release();
-  pay();
-  watch = begin();
-}
-/** From the cliff to the road, where people watch somebody who still drives. */
-function toRoad(): void {
-  if (!race?.going || !plunge?.on) return;
-  plunge.hide();
-  // Nobody has seen at the cliff which fences broke meanwhile.
-  for (const i of race.broken) stage.topple(i, null);
-  watch = begin();
-  cut(watch.tick(race));
-  if (watch.at !== null) actors!.focus(watch.at, focus);
-  stage.arrive(focus);
-  dip();
-}
-/** And back to the cliff. */
-function toCliff(): void {
-  if (!plunge || plunge.on) return;
-  plunge.show(stage);
-  dip();
-}
-
 /** Leaves the road for the podium. The race goes on out of sight, until everybody is there. */
 function celebrate(standing = false): void {
-  plunge?.hide();
   menu.settle((at) => stage.arrive(at));
   podium = new Podium(race!, menu, camera, stage.fx, wears, standing);
   podium.onLand = (place) => sound.land(place === 1 ? 14 : 9, 1);
@@ -1550,11 +1499,6 @@ function goWatch(): void {
     mode('race');
     camera.clearViewOffset();
     emptyAt = 0;
-    if (plunge) {
-      watch = begin();
-      plunge.show(stage);
-      return dip();
-    }
     watch = begin();
     cut(watch.tick(race));
     if (watch.at !== null) actors.focus(watch.at, focus);
@@ -1565,33 +1509,47 @@ function goWatch(): void {
 /** Shows the results, whether this player has watched the others or not. */
 function finish(): void {
   if (mechanics()) return arrive();
-  const again = resulted;
-  resulted = true;
+  const again = paid;
   pay();
   watch = null;
   mode('results', again);
 }
+/** They do not want to see the rest of their fall, and when it was last still going on. */
+let skips = false;
+let fellAt = 0;
+/** Once nobody is at the wheel any more, every press skips the rest of the fall. Not at once, because they were still driving. */
+function skip(): void {
+  const fall = race?.racers[mine].plunge;
+  if (current === 'race' && fall && !race!.racers[mine].vehicle.crewed && race!.time - fall.first > 2.5 * PACE) skips = true;
+}
+addEventListener('pointerdown', skip);
+addEventListener('keydown', (e) => {
+  if (!e.repeat && e.code !== 'Escape') skip();
+});
 /** Whether the results come up now by themselves. */
 function due(): boolean {
-  // First comes the cliff. Without word from the server about how they came over the line there is none.
-  if (plunge && !paid && race!.racers[mine].finishedAt !== null) return !plunge.on && race!.time - race!.racers[mine].finishedAt! > 4 * PACE;
-  // Whoever watches still wants to see the last ones come down.
-  if (plunge?.busy) return false;
+  // First they drive off the cliff at the end of the road, and see where their car comes to lie.
+  if (!paid && !skips && !race!.closed && race!.cliff && race!.racers[mine].finishedAt !== null) {
+    if (race!.falling(mine)) fellAt = race!.time;
+    if (race!.time - fellAt < 1.5 * PACE) return false;
+  }
   if (paid) {
     // They watch the rest. That is over when nobody is left on the road, or when the room has ended the race.
     if (race!.closed || (link && !link.following)) return true;
-    if (race!.going) emptyAt = 0;
+    if (race!.going || race!.racers.some((r) => race!.falling(r.id))) emptyAt = 0;
     else emptyAt ||= race!.time;
     return !!emptyAt && race!.time - emptyAt > 2 * PACE;
   }
   if (through(race!, mine, !link || link.following)) finishAt ||= race!.time;
+  // They have seen enough, unless they watch somebody else by now.
+  if (finishAt && !watch && (skips || race!.racers[mine].plunge)) return true;
   return !!finishAt && (race!.closed || race!.time - finishAt > 4 * PACE);
 }
 /** What the room hears about this player: whether they watch, or could still do so. */
 function watchful(): Watching {
   const me = race!.racers[mine];
   if (hurried || !through(race!, mine, false)) return 'no';
-  if (current === 'race') return plunge?.on || (watch && (paid || me.outAt !== null)) ? 'watch' : 'may';
+  if (current === 'race') return watch && (paid || me.outAt !== null) ? 'watch' : 'may';
   return lively() && !menu.lobby?.ready[menu.lobby.you] ? 'may' : 'no';
 }
 
@@ -1614,17 +1572,14 @@ function look(): void {
   const convoy = convoyOf(race!);
   // At the bottom of a convoy there is nothing left to do, and what counts now is the last one of the team.
   const left = me.outAt ?? (convoy ? me.finishedAt : null);
-  const on = current === 'race' && (!!watch || (left !== null && (me.gone || race!.time - left > SEES)));
+  const on = current === 'race' && (!!watch || (left !== null && (skips || !race!.falling(mine)) && (me.gone || race!.time - left > SEES)));
   if (on) {
     if (!watch) {
       watch = begin();
       // The pedals go away under their thumbs.
       input.release();
     }
-    const was = watch.at;
     cut(watch.tick(race!));
-    // Whoever they watched has come over the line, and the rest of that happens at the cliff.
-    if (plunge && !plunge.on && was !== null && race!.racers[was].finishedAt !== null) toCliff();
   }
   // With friends in the room, the next race starts when they are done.
   $('#rerun').hidden = !on || me.outAt === null || !settledIn() || (!!link?.following && (menu.lobby?.kinds.length ?? 1) > 1);
@@ -1636,16 +1591,7 @@ const watching = (e?: Event): boolean =>
   !!watch && settledIn() && current === 'race' && !settings?.open && !plate.open && !(e?.target instanceof Element && e.target.closest('button, input, section:not(#hud, #pad)'));
 /** Goes on to the next racer. */
 function another(e?: Event): void {
-  if (plunge?.own) {
-    if (plunge.hears && current === 'race' && !settings?.open && !plate.open && !(e?.target instanceof Element && e.target.closest('button, input'))) plunge.next();
-    return;
-  }
-  if (!watching(e)) return;
-  if (plunge?.on) return toRoad();
-  // After the last one on the road comes the cliff again.
-  const last = plunge && race!.standings.filter((r) => race!.drives(r)).at(-1);
-  if (last && last.id === watch!.at) return toCliff();
-  cut(watch!.next(race!));
+  if (watching(e)) cut(watch!.next(race!));
 }
 /** Presses one of the two buttons, for a key or a gamepad. */
 function press(q: '#rerun' | '#done', e?: Event): void {
@@ -1699,7 +1645,6 @@ function moveCamera(dt: number): void {
     return;
   }
   if (!race || !actors) return;
-  if (plunge?.on) return plunge.frame(camera, focus);
   // There is nobody to look at when everybody is out.
   if (watch && watch.at === null) return;
   // Only the camera on the seat hides the driver.
@@ -1836,7 +1781,7 @@ function frame(now: number): void {
   // Nobody can see a picture yet, so none is drawn.
   if (covered && cover()) return;
   // The race behind the landing page has to run smoothly. What is left then waits for another screen.
-  if (chores && !plunge?.on && !(current === 'menu' && menu.screen === 'home') && now > rested && ++count % 5 === 0) chore();
+  if (chores && !(current === 'menu' && menu.screen === 'home') && now > rested && ++count % 5 === 0) chore();
   const real = (now - last) / 1000;
   const dt = Math.min(0.1, real);
   last = now;
@@ -1878,7 +1823,6 @@ function frame(now: number): void {
 
   menu.group.visible = current === 'menu' && !landing;
   if (actors) actors.group.visible = !menu.group.visible && !podium;
-  if (plunge) plunge.group.visible = !menu.group.visible && !podium;
   if (current === 'menu' && race && actors) {
     if (landing && director && !(phone && screenNow.wide < screenNow.high)) {
       acc += dt * PACE;
@@ -1919,28 +1863,23 @@ function frame(now: number): void {
     }
     link?.tick();
     link?.watch(watchful());
-    plunge?.work();
-    jump();
     look();
-    /** Something else than the road has the picture. */
-    const away = !!podium;
     if (!podium && (!upright || link)) rolling?.tick(dt, { race, mine });
     actors.draw(acc / DT, seen, camera.position, podium ? undefined : rolling?.alarm);
-    if (!podium) plunge?.tick(waits || (upright && !link) ? 0 : dt, showing(), camera.position);
-    if (!away && calamity) chase.jolt(calamity.draw(acc / DT, dt, camera.position));
-    if (calamity) calamity.group.visible &&= !away;
-    if (!away && pickups) chase.jolt(pickups.draw(acc / DT, dt, camera.position));
-    if (pickups) pickups.group.visible = !away;
+    if (!podium && calamity) chase.jolt(calamity.draw(acc / DT, dt, camera.position));
+    if (calamity) calamity.group.visible &&= !podium;
+    if (!podium && pickups) chase.jolt(pickups.draw(acc / DT, dt, camera.position));
+    if (pickups) pickups.group.visible = !podium;
     // A race that waits is quiet.
-    if (waits || away) sound.quake(0);
-    if (waits || away || (upright && !link)) sound.roll(0, 1);
+    if (waits || podium) sound.quake(0);
+    if (waits || podium || (upright && !link)) sound.roll(0, 1);
     discs?.draw(camera.position, rolling ? rolling.alarm.shown : race.rules?.marked);
-    if (discs) discs.group.visible = !away && !plunge?.on;
+    if (discs) discs.group.visible = !podium;
     banners?.draw(dt);
-    if (banners) banners.group.visible = !away;
-    if (pits) pits.group.visible = !away;
-    // Behind the podium and at the cliff nobody sees or hears the rest of the race.
-    if (!away) {
+    if (banners) banners.group.visible = !podium;
+    if (pits) pits.group.visible = !podium;
+    // Behind the podium nobody sees or hears the rest of the race.
+    if (!podium) {
       for (const e of race.events) effects.handle(e, showing());
     effects.wreckage(dt, showing());
       if (!waits) effects.trail(seen, showing());
@@ -1950,21 +1889,24 @@ function frame(now: number): void {
     if (link) for (const e of race.events) if (e.type === 'pit' && e.id === mine) link.pit(e.on);
     pits?.tick(!!race.pits?.busy(me), race.time);
     race.events = [];
-    if (!away) hud.tick(showing());
-    leaders.tick(race, mine, link?.following ? link : null, input.board && current === 'race' && !away && !upright, now);
-    if (!away) hunt?.tick(showing(), camera);
+    if (!podium) hud.tick(showing());
+    // Nothing of the race stands on the picture while they drive off the cliff, and the pedals go once nobody is at the wheel.
+    const ends = !!race.cliff && current === 'race' && !watch && me.finishedAt !== null;
+    document.body.classList.toggle('plunging', ends);
+    document.body.classList.toggle('plunged', ends && !me.vehicle.crewed);
+    leaders.tick(race, mine, link?.following ? link : null, input.board && current === 'race' && !podium && !upright, now);
+    if (!podium) hunt?.tick(showing(), camera);
     // Whoever watches hears the one that they see.
     const heard = race.racers[watch?.at ?? mine];
     const v = heard.vehicle;
-    const rolls = plunge?.rolls ?? null;
-    sound.drive(current !== 'race' || (rolls === null && (plunge?.on || heard.ragdoll || heard.gone)) || race.time < -READY || upright || waits ? null : rolls !== null ? { kind: v.kind, car: v.car, speed: rolls, throttle: 0.7, brake: 0, burnt: 0, flat: false, sliding: 0, grounded: true, surface: 'dirt' } : {
+    sound.drive(current !== 'race' || race.time < -READY || heard.ragdoll || heard.gone || upright || waits ? null : {
       kind: v.kind, car: v.car, speed: v.speed, throttle: race.time < 0 ? input.throttle : heard.controls.throttle, brake: heard.controls.brake,
       burnt: v.scorched ? Math.max(0.01, race.moves.burnt(heard)) : 0, flat: !!v.flat, sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
-    const falls = away ? 0 : race.weather?.much ?? 0;
+    const falls = podium ? 0 : race.weather?.much ?? 0;
     const covered = !!race.weather?.covered(camera.position.x, camera.position.z);
-    const strike = (!away && race.weather?.strike) || null;
-    weather?.draw(waits ? 0 : dt, away ? 0 : race.weather?.clouds ?? 0, falls, strike, camera.position, covered);
+    const strike = (!podium && race.weather?.strike) || null;
+    weather?.draw(waits ? 0 : dt, podium ? 0 : race.weather?.clouds ?? 0, falls, strike, camera.position, covered);
     const outside = current === 'race' && !upright && !waits;
     // Sound is slower than light, so the thunder of a strike far away takes its time.
     if (strike && outside && strike.id !== thundered && strike.ago > strike.far / HEARD) {
@@ -1973,7 +1915,7 @@ function frame(now: number): void {
     }
     sound.storm(outside ? falls * (covered ? 0.3 : 1) : 0);
     sound.rain(race.weather?.what === 'rain' && current === 'race' && !upright && !waits ? falls * (covered ? 0.35 : 1) : 0);
-    sound.lava(current === 'race' && !away && !upright && !waits ? effects.lavaNear(dt, stage.track) : 0);
+    sound.lava(current === 'race' && !upright && !waits ? effects.lavaNear(dt, stage.track) : 0);
     if (current === 'race' && due()) {
       // They were still in it when the room ended the race, and now no person is, so nobody waits for the bots.
       if (me.outAt !== null && link && !link.following) race.close();
@@ -1989,7 +1931,7 @@ function frame(now: number): void {
   if (current !== 'race') warn();
   cards.show(voteNow());
   moveCamera(dt);
-  if (current === 'race' && actors && !plunge?.on) {
+  if (current === 'race' && actors) {
     board?.draw(camera);
     heist?.draw(camera);
     effects.trick(dt, showing(), input.behind);
@@ -2004,9 +1946,7 @@ function frame(now: number): void {
   // The vehicles of the landing page are not in the garage, and neither are their lights.
   stage.timed(race ? race.time - DT * (1 - acc / DT) : 0, camera.position, menu.group.visible ? null : race);
   stage.tick(clockT, seen, camera);
-  soften(menu.group.visible || !!podium || !!plunge?.on);
-  if (plunge?.on) plunge.clear(stage, scene.fog as THREE.Fog);
-  else if (!weather) lit(stage.air);
+  soften(menu.group.visible || !!podium);
   sun.at(focus);
   probes.look(focus);
   if (current === 'race' && !busy) judge.start();
@@ -2079,7 +2019,7 @@ if (import.meta.env.DEV) {
   // Lets a test drive the game from outside.
   Object.assign(window, {
     game: {
-      startRace, useMap, get mode() { return playing; }, get stage() { return stage; }, menu, get director() { return director; }, look: (f: typeof view) => (view = f), get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene, film, get actors() { return actors; }, get plunge() { return plunge; },
+      startRace, useMap, get mode() { return playing; }, get stage() { return stage; }, menu, get director() { return director; }, look: (f: typeof view) => (view = f), get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene, film, get actors() { return actors; },
       auto: (on: boolean) => (autopilot = on),
     },
   });

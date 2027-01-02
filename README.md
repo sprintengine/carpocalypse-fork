@@ -189,9 +189,8 @@ wants what, and can change their mind. The vote also ends three seconds after th
 in an open match there are only ten seconds to go then. A draw is settled by lot. When nobody votes, the same game goes on with its next map. It all starts sooner when everybody presses Start now.
 Somebody who races alone picks from the same cards.
 
-Right behind the finish line of every race map the land ends at a huge cliff, and a road leads straight off it. Whoever comes over the line in a Race drives on and flies off the edge, and the car smashes down the rocks for five to ten seconds, past the wrecks of everybody who was there before. You watch that from far away, from one place that never moves, with nothing written on the screen. Any key, a tap or A skips it, and it ends by itself once the car lies still.
-After that you watch the cliff and everybody who still comes flying. A key, a tap or A goes to the people on the road and from one to the next, and after the last of them comes the cliff again. The picture also goes back there when whoever you watch comes over the line.
-It is only for fun: it changes nothing about the places, the times and the money. Until somebody is on their last lap, a red and white bar stands across the road to the cliff. Hardcore and all other modes end at the line.
+On the maps that go one way (Snow Park, Storm Coast and the three rallies), the road ends a little behind the finish line, and the land drops away down a cliff more than 200 metres deep. You are still driving, so you go off the edge at whatever speed you like, or brake. The camera stays behind your car while it smashes down the rocks, loses its wheels and its driver, and burns. Everybody else who is through comes down the same rocks, and their wrecks lie there.
+Nothing of the race stands on the picture meanwhile. The results come once your car lies still. R goes to them at once, and so does any key or a tap as soon as nobody is at the wheel any more. The cliff changes nothing about the places, the times and the money. Maps with laps have no cliff.
 
 As long as anybody is still on the way, bot or person, the results have a button to watch the rest of the race. The picture starts with whoever leads, and a tap or a key goes on to the next one.
 Results goes back at any time, and once nobody drives any more they come back by themselves. The money and the vote stay as they were. Alone, the time to the next race stands still meanwhile. With friends the race goes on for
@@ -463,9 +462,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   `nav.ts` finds the way over an arena. `raiders.ts` drives the bots in capture the flag, and `keepers.ts` those in King of the Hill.
 - `src/sim/rules.ts` is what every game answers that is more than a plain race, and `src/sim/roads.ts` lists those that are played on roads. `out.ts` takes whoever is out off the road,
   and `src/watch.ts` picks whom they watch, also after their own race. `src/net/room.ts` decides how long a race goes on for that.
-- `src/sim/chasm.ts` digs the cliff behind the finish line into a map, with the road to its edge. The `cliff` of a map says where that is. No road that people race on changes, and rocks and trees get their places as if the cliff was not there.
-  `src/sim/plunge.ts` works out each fall. It depends only on how somebody came over the line, so the server sends nothing but that and everybody sees the same one.
-  `src/render/plunge.ts` draws the rocks in the colours of each map, and `src/plunge.ts` shows the falls and moves the camera.
+- `src/sim/chasm.ts` digs the cliff at the end of the road into a map that goes one way. The `cliff` of a map says how many metres behind the finish line that is. No road that people race on changes, and rocks and trees get their places as if the cliff was not there.
+  `src/sim/plunge.ts` makes the cliff solid and breaks whoever falls down it. They are in the physics of the race all the time. `src/render/plunge.ts` draws the rocks in the colours of each map.
 - `src/sim/last.ts` holds the rules of Last One Rolling. When the next one goes follows from when the last one did, so the clock needs no messages of its own.
   `src/alarm.ts` keeps the signs steady and the red light slow, `src/lasthud.ts` shows and plays them, and `src/render/fuse.ts` draws the bomb on the roof.
 - `src/sim/rallycars.ts` says how the four rally cars drive. To everything else in the simulation each is a buggy with a `car`. `src/render/vehicles/rally.ts` draws them, out of the bodies, cabins, wings and wheels in `rallykit.ts` beside it.

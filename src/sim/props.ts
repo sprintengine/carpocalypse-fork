@@ -79,7 +79,7 @@ const made = new WeakMap<Track, Prop[]>();
 export function buildProps(track: Track): Prop[] {
   let list = made.get(track);
   // It takes a while, and a server runs many races on one track, so it is done once.
-  if (!list) made.set(track, (list = track.before(() => work(track).map((p) => ({ p, was: track.heightAt(p.x, p.z) }))).flatMap(({ p, was }) => (cleared(track, p.x, p.z, 3) ? [] : [{ ...p, y: p.y + track.heightAt(p.x, p.z) - was }]))));
+  if (!list) made.set(track, (list = track.before(() => work(track).map((p) => ({ p, was: track.heightAt(p.x, p.z) }))).flatMap(({ p, was }) => (cleared(track, p.x, p.z) ? [] : [{ ...p, y: p.y + track.heightAt(p.x, p.z) - was }]))));
   return list;
 }
 

@@ -119,11 +119,17 @@ export class Chase {
     const me = race.racers[eye];
     const v = me.vehicle;
     actors.focus(eye, focus);
-    const flying = !!me.ragdoll;
+    // Down the cliff it stays with the vehicle, wherever the driver flies.
+    const falls = me.plunge;
+    if (falls && actors.list[eye]) focus.copy(actors.list[eye].model.root.position);
+    const flying = !!me.ragdoll && !falls;
     const lv = v.body.linvel();
     const fast = Math.hypot(lv.x, lv.z);
     if (this.aim !== null) this.yaw = this.aim;
-    else if (!flying) {
+    else if (falls?.blows) {
+      // It turns over all the time, so only the way that it goes counts.
+      if (fast > 4) this.yaw += Math.atan2(Math.sin(Math.atan2(lv.x, lv.z) - this.yaw), Math.cos(Math.atan2(lv.x, lv.z) - this.yaw)) * (1 - Math.exp(-1.5 * dt));
+    } else if (!flying) {
       // Follow where the vehicle is going, mixed with where it points, so that slides look good.
       const nose = Math.atan2(v.fwd.x, v.fwd.z);
       let want = nose;
@@ -133,7 +139,7 @@ export class Chase {
       }
       this.yaw += Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) * (1 - Math.exp(-5.5 * dt));
     }
-    if (me.finishedAt !== null) this.yaw += dt * 0.7;
+    if (me.finishedAt !== null && !race.cliff) this.yaw += dt * 0.7;
     const size = ((v.car ? 5.4 : { jeep: 6.9, buggy: 6.7, truck: 9, tanker: 11, bike: v.chopper ? 6.2 : 5.4 }[v.kind]) + (portrait ? 3 : 0)) * (FAR[this.at] ?? 1);
     // A driver in the air is small, so the camera goes nearer.
     const back = flying ? 5 : size + fast * 0.05;
@@ -157,7 +163,7 @@ export class Chase {
     this.pos.z = chase(this.pos.z, this.was.z, target.z, k, dt);
     this.pos.y = chase(this.pos.y, this.was.y, target.y, 6.5, dt);
     this.was.copy(target);
-    this.pos.y = Math.max(this.pos.y, track.heightAt(this.pos.x, this.pos.z) + 1.1, WATER_Y + 0.8);
+    this.pos.y = Math.max(this.pos.y, track.heightAt(this.pos.x, this.pos.z) + 1.1, track.drops(this.pos.x, this.pos.z) ? -Infinity : WATER_Y + 0.8);
     this.look.set(chase(this.look.x, this.lookWas.x, ahead.x, 18, dt), chase(this.look.y, this.lookWas.y, ahead.y, 18, dt), chase(this.look.z, this.lookWas.z, ahead.z, 18, dt));
     this.lookWas.copy(ahead);
     camera.position.copy(this.pos);
@@ -179,7 +185,7 @@ export class Chase {
       this.near += (want - this.near) * (1 - Math.exp((want < this.near ? -24 : -4) * dt));
       camera.position.lerpVectors(focus, this.arm.multiplyScalar(far).add(focus), this.near);
     }
-    if (behind && me.finishedAt === null) {
+    if (behind && (me.finishedAt === null || (race.cliff && !falls))) {
       // The same view from the front of the vehicle. The usual one goes on underneath, so letting go is instant.
       // It is closer, because the vehicle ahead would often be in the way.
       // Downhill the road falls away under it, and the slope behind rises.
@@ -192,7 +198,7 @@ export class Chase {
     camera.position.y += (Math.random() - 0.5) * this.shake;
     camera.lookAt(this.gaze);
     // The view from behind goes on underneath, for whenever nobody can see anything from the vehicle.
-    const rides = !behind && !flying && v.crewed && !me.gone && me.finishedAt === null && eye === on.mine && this.ride(on);
+    const rides = !behind && !flying && v.crewed && !me.gone && (me.finishedAt === null || !!race.cliff) && eye === on.mine && this.ride(on);
     actors.hide(rides && this.at === 'driver' ? eye : null);
     const fov = (portrait ? 74 : 60) + this.wide + Math.min(16, fast * 0.42) + (v.boosting ? 13 : 0);
     camera.fov += (fov - camera.fov) * Math.min(1, dt * 4);

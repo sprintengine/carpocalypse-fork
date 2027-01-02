@@ -462,7 +462,7 @@ export const snowpark: MapData = {
   main: { points: [], half: 9 },
   branches: [],
   river: [],
-  cliff: [672, 975, 40],
+  cliff: 90,
   startS: 62,
   land,
   lies: (_, z) => ({ ice: iceAt(z), mud: mudAt(z) * (1 - iceAt(z)), snow: (1 - iceAt(z)) * (1 - mudAt(z)) }),
