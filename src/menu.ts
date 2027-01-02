@@ -19,7 +19,7 @@ import { TEXT } from './text';
 import { Workshop } from './workshop';
 
 export type Lobby = Extract<Tell, { t: 'room' }>;
-export type Screen = 'home' | 'pick' | 'plan' | 'season' | 'garage' | 'room';
+export type Screen = 'home' | 'pick' | 'plan' | 'season' | 'garage' | 'room' | 'records';
 
 const { room: ROOM, garage: GARAGE } = TEXT;
 interface About { name: string; line: string; far: number; top: number }

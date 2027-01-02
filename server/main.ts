@@ -6,6 +6,8 @@ import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { initPhysics, Race } from '../src/sim/race';
 import { MAP_IDS, trackOf } from '../src/sim/maps';
+import { FRESH, SCORES } from '../src/net/score';
+import { openBook } from './book';
 import { teach } from './brains';
 import { Door } from './door';
 
@@ -17,6 +19,9 @@ const FILES = join(process.cwd(), 'dist');
 /** How many races may run at once. */
 const ROOMS = Number(process.env.ROOMS ?? 20);
 
+/** Where the ends of all races are kept: a file, or the address of whoever does that. */
+const book = openBook(process.env.SCORES ?? 'scores.db');
+
 await initPhysics();
 
 // The game itself is a few plain files.
@@ -24,7 +29,14 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.j
 const packed = new Map<string, Buffer>();
 const web = createServer(async (req, res) => {
   try {
-    const path = normalize(decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname));
+    const url = new URL(req.url ?? '/', 'http://x');
+    if (url.pathname === SCORES && book.answer && req.method === 'GET') {
+      // When this fails nothing has been sent yet, and it can still say so.
+      const body = JSON.stringify(book.answer(url.searchParams));
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': `max-age=${FRESH}`, 'x-content-type-options': 'nosniff' });
+      return void res.end(body);
+    }
+    const path = normalize(decodeURIComponent(url.pathname));
     const file = join(FILES, path === sep ? 'index.html' : path);
     if (!file.startsWith(FILES + sep)) throw new Error('outside');
     const type = TYPES[extname(file)];
@@ -49,7 +61,7 @@ const web = createServer(async (req, res) => {
   }
 });
 
-const door = new Door(web, { races: ROOMS, teach, proxy: process.env.PROXY_HEADER?.toLowerCase() });
+const door = new Door(web, { races: ROOMS, teach, score: book.save, proxy: process.env.PROXY_HEADER?.toLowerCase() });
 setInterval(() => door.tick(), 8);
 
 web.listen(PORT, HOST, () => {

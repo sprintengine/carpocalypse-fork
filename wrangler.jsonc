@@ -19,7 +19,8 @@
       "max_instances": 1
     }
   ],
-  "durable_objects": { "bindings": [{ "name": "GAME", "class_name": "Game" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Game"] }],
+  "durable_objects": { "bindings": [{ "name": "GAME", "class_name": "Game" }, { "name": "BOOK", "class_name": "Book" }] },
+  // `Book` keeps how every race has ended. Its database comes with the first release that has it, and nobody has to set it up.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Game"] }, { "tag": "v2", "new_sqlite_classes": ["Book"] }],
   "observability": { "enabled": true }
 }
