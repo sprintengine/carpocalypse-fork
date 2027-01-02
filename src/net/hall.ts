@@ -4,6 +4,7 @@ import { isHarm, type Harm } from '../sim/harm';
 import { isMap, type MapId, type Mode } from '../sim/maps';
 import { anything } from './ballot';
 import { Room, type Player, type Send } from './room';
+import type { Outcome } from './score';
 import { CODE, isKind, LETTERS, MATCH, PEOPLE, type Ask, type Tell } from './wire';
 
 type Join = Extract<Ask, { t: 'join' }>;
@@ -13,6 +14,8 @@ export interface Limits {
   races: number;
   /** Gives the bots of a race what they have learned. Without it they drive as they always did. */
   teach?: Teach;
+  /** Hears how every race has ended. */
+  score?: (o: Outcome) => void;
 }
 /** What one address may have. A whole family can sit behind it, and so can a school. It never gets more than this part of the races. */
 const PER_ADDRESS = { rooms: 60, races: 6, part: 0.6 };
@@ -175,6 +178,7 @@ export class Hall {
       const on = [...this.rooms.values()].filter((r) => r.racing);
       return on.length < this.limits.races && on.filter(own).length < Math.min(PER_ADDRESS.races, Math.ceil(this.limits.races * PER_ADDRESS.part));
     }, mode, this.limits.teach, harm);
+    room.onScore = this.limits.score ?? null;
     room.arrange(plan, turn);
     this.rooms.set(code, room);
     this.owners.set(room, owner);

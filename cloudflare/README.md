@@ -40,11 +40,21 @@ It needs two secrets in the repository, under Settings, Secrets and variables, A
 Use this or the steps in the browser above, and not both, or every change is sent twice. If something is wrong, revert the merge on
 GitHub and merge that, and the version before goes live again.
 
+## The leaderboards
+
+`Book` in `worker.ts` keeps how every race has ended, in the [SQLite database](https://developers.cloudflare.com/durable-objects/best-practices/access-durable-objects-storage/) of a Durable Object. The first release with it creates
+that by itself. The game server sends the end of a race to `http://scores.game/`, which exists only inside its container, so nobody else can write anything there. Pages read from `/api/scores`, and everybody who asks the same within
+half a minute gets the same answer.
+
+Do not take `Book` out of `worker.ts` or its line out of `migrations` in `wrangler.jsonc`. Cloudflare refuses a release without them, because all the races would be lost. Keep both also when you revert the rest.
+
 ## What it costs
 
 These are the [prices](https://developers.cloudflare.com/containers/pricing/) of December 2026. The $5 include about 4 hours of
 the running server each month. After that an hour costs about 6 cents, and up to 7 cents more when several races are on. The page itself is free. A room that
 nobody touches for 30 minutes is closed, so that a forgotten tab does not keep the server awake.
+
+The leaderboards cost nothing extra at first. The $5 include [50 million rows written, 25 billion read and 5 GB](https://developers.cloudflare.com/durable-objects/platform/pricing/) a month, and a race writes fewer than 100 rows.
 
 `instance_type` in `wrangler.jsonc` is the size of the server, and `ROOMS` in `worker.ts` is how many races may run at once. Parties without a race cost nearly nothing and do not count.
 

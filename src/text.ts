@@ -27,6 +27,7 @@ export const TEXT = {
     find: 'Find a fight',
     meet: 'Fight friends',
     play: 'Fight bots',
+    ranks: 'Leaderboards',
     /** On an iPhone, which shows the whole screen only from the home screen. */
     whole: 'Want full screen? Tap Share, then Add to Home Screen',
     // The season of the rally
@@ -526,6 +527,62 @@ export const TEXT = {
     pickIn: (seconds: number) => `Time to pick: ${seconds}`,
     nextIn: (what: string, seconds: number) => `${what} in ${seconds}`,
     isNext: (what: string) => `Next: ${what}`,
+  },
+
+  /** The leaderboards, and the page of everybody with their races. */
+  records: {
+    tabs: { all: 'Everyone', own: 'You' },
+    bot: 'Bot',
+    search: 'Hunt down a name',
+    orders: { wins: 'Most wins', rate: 'Best win rate', time: 'Best times' },
+    // The lists to narrow it down
+    when: 'When',
+    game: 'Game',
+    map: 'Map',
+    vehicle: 'Vehicle',
+    all: 'All',
+    days: (n: number) => (n ? `Last ${n} days` : 'All time'),
+    // What stands above the columns
+    driver: 'Driver',
+    races: 'Races',
+    wins: 'Wins',
+    rate: 'Win rate',
+    average: 'Avg place',
+    podiums: 'Top three',
+    best: 'Best time',
+    place: 'Place',
+    time: 'Time',
+    day: 'Day',
+    gap: 'Gap',
+    behind: (seconds: string) => `+${seconds}`,
+    // The page of somebody
+    lastSeen: (day: string) => `Last seen ${day}`,
+    onlyHere: 'Every race you drove in this browser. Nobody else sees this',
+    byMap: 'By map',
+    byVehicle: 'By vehicle',
+    newest: 'Last races',
+    metrics: { rate: 'Win rate', place: 'Place', time: 'Time' },
+    graphOf: {
+      rate: (n: number, days: boolean) => `Win rate over ${n} ${days ? 'days' : 'races'}`,
+      place: (n: number, days: boolean) => `Average place over ${n} ${days ? 'days' : 'races'}`,
+      time: (map: string) => `Times on ${map}`,
+    },
+    bestYet: 'Best so far',
+    eachRace: 'Each race',
+    eachDay: 'Best of the day',
+    record: (time: string) => `Best so far ${time}`,
+    came: (place: string, map: string) => `${place} on ${map}`,
+    // When there is nothing to show
+    nameless: 'You are nobody. Get a name and the boards will know you',
+    taken: 'A bot has that name already. Get your own and the boards will know you',
+    nameIt: 'Get a name',
+    nobody: 'Nobody here yet. Go and be the first',
+    few: (n: number) => `Nobody has ${n} races here yet`,
+    unknown: 'Never heard of them',
+    noRaces: 'You have not finished a single race. Go and wreck someone',
+    nothing: 'No races like that',
+    broken: 'The boards are down. Try again in a minute',
+    retry: 'Try again',
   },
 
   settings: {

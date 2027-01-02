@@ -199,6 +199,19 @@ whoever watches, until everybody has arrived, but for at most two minutes after 
 Whoever is still driving can vote once they are through. In a party anybody can also pick something else by hand, which ends the vote. In an open match only
 the vote decides. A room where nobody touches anything for two whole races waits for somebody to press the button, and an open match also for a vote.
 
+### Leaderboards
+
+The server writes down how every online race ends, and the landing page has a button for the leaderboards: the most wins, the best win rate of everybody with at least five races, and the best times on each map. People can narrow
+them down by game, map, vehicle and time. Whoever presses a name sees the page of that driver, with their wins, their places, graphs over time, and how they do on each map and with each vehicle. The bots are on the same boards
+with a little robot beside their name, and a graph on their page shows how their best times change from day to day.
+
+A driver is whoever types that name, so two people with the same name share a page. Nobody is on a leaderboard without a name of their own, and the names of the bots do not count. Only races and Hardcore have times, and whoever took over a bot in the middle of one gets
+a place but no time. Somebody who leaves before they are through is not written down.
+
+The page called You has every race of this browser, also those alone and the rallies. Only the browser keeps them (`src/records.ts`), up to a thousand of them, and they never go onto a leaderboard.
+
+`src/net/tally.ts` decides what is written down about a race, and `server/scores.ts` keeps it in SQLite. With `npm start` that is the file `scores.db`, or the one that `SCORES` names. On Cloudflare it is a database there, as `cloudflare/README.md` says.
+
 ### Changing weather
 
 About one race in five on Drowned Jungle, Runaway Train, Snow Park and Storm Coast starts fair and ends in a storm. Clouds gather bit by bit. With the last lap, or near the finish on a road without laps, it starts to rain, and in Snow Park to snow. There is never bad weather in two races in a row, and nothing announces it, because it is meant to be a surprise. The road then holds about a quarter less, and on Storm Coast, which is wet anyway, only a twentieth less. Chains make up for much of that, and soft tyres lose their extra pull. Under a roof the road stays dry. A map gets this with its `weather` line, and the other maps have none. Without a storm, the tarmac of Storm Coast is a little wet too and holds a tenth less than dry ground.
