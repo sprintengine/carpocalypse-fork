@@ -128,6 +128,10 @@ const ways: Way[] = [
   }, (d) => (kinds.includes('water') ? GROUND - (GROUND - FORD) * smoothstep(ford.from, ford.from + 18, d) * (1 - smoothstep(ford.to - 18, ford.to, d)) : GROUND))),
 ];
 
+/** In the bull field the road comes through below its own jump, so this much of the gap is filled there. */
+const BULL = JUMPS.find((j) => j.name === 'Killard bull field')!;
+const under = (x: number, z: number): number => 24 * smoothstep(222, 226, x + REACH) * (1 - smoothstep(252, 260, x + REACH)) * (1 - smoothstep(9, 13, Math.abs(z - BULL.z)));
+
 /** How far a place is outside the flat ground. */
 const rim = (x: number, z: number): number => Math.max(Math.abs(x) - REACH - 6, NORTH - z, z - SOUTH);
 
@@ -164,7 +168,7 @@ export const yard: MapData = {
   branches: [],
   river: [],
   startS: 50,
-  land: (x, z) => GROUND + 18 * smoothstep(0, 16, rim(x, z)) + kicksAt(KICKS, x, z),
+  land: (x, z) => GROUND + 18 * smoothstep(0, 16, rim(x, z)) + kicksAt(KICKS, x, z) + under(x, z),
   ground: ({ x, z }) => [inField('mud', x, z), 0, 0],
   surface: () => 'dirt',
   strips: [],
