@@ -11,9 +11,9 @@ import type { Gap, Ground, MapData, P, Way } from './map';
  */
 const GROUND = 6;
 /** The ground is drawn in tiles, so both have to be multiples of `COARSE` in `src/render/snow.ts`. */
-const HALF: [number, number] = [230, 850];
+const HALF: [number, number] = [230, 920];
 /** Where the flat ground ends in the north and in the south. */
-const [NORTH, SOUTH] = [-770, 324];
+const [NORTH, SOUTH] = [-910, 324];
 /** Every road runs along X, from here to the same distance on the other side. */
 export const REACH = 198;
 const LONG = REACH * 2;
@@ -71,6 +71,8 @@ export const JUMPS: Jump[] = [
   // The coaster of the fair and its cannon. Both land on a bridge again.
   { name: 'Carnival coaster', z: -446, more: { deck: [214, 262] }, gap: { d: 230, length: 18, ramp: 16, rise: 1.8, deep: 0 }, path: [[0, 0], [125, 12.4], [230, 12.4], [248, 8.4], [268, 4.4], [300, 0]], from: 130, half: 6.5 },
   { name: 'Carnival cannon', z: -474, more: { deck: [214, 258] }, gap: { d: 230, length: 13, ramp: 12, rise: 1.4, deep: 0 }, path: [[0, 0], [125, 9.4], [206, 9.4], [230, 10.2], [243, 7.9], [264, 5.2], [300, 0]], from: 130, half: 5.5 },
+  // Killard Point has five or six like this over cracks in the rock.
+  { name: 'Killard crack', z: -502, more: {}, gap: { d: 150, length: 12, ramp: 16, rise: 1.7, deep: 3.5 } },
   // The three high roads of Scrapyard City end alike.
   { name: 'Scrapyard high road', z: -530, more: {}, gap: { d: 230, length: 26, ramp: 16, rise: 1.6, deep: 0 }, path: [[0, 0], [125, 6.9], [230, 6.9], [256, 0.7], [276, 0]], from: 130, half: 5.5 },
   // Runaway Train. People land lower than they left on all of these, and more than 16 metres lower below the mesa.
@@ -83,6 +85,13 @@ export const JUMPS: Jump[] = [
   { name: 'Runaway Train first step', z: -698, more: {}, gap: { d: 230, length: 8, ramp: 10, rise: 0.4, slope: 1.6, sharp: true }, path: [[0, 0], [125, 28], [214, 28], [230, 26.5], [238, 22], [256, 19], [264, 14.5], [336, 0]], from: 130, half: 6.5 },
   { name: 'Runaway Train second step', z: -726, more: {}, gap: { d: 230, length: 8, ramp: 10, rise: 0.4, slope: 1.6, sharp: true }, path: [[0, 0], [125, 28], [170, 27], [206, 23.6], [214, 22], [230, 19], [238, 13.9], [310, 0]], from: 130, half: 6.5 },
   { name: 'Runaway Train mine', z: -754, more: {}, gap: { d: 230, length: 9, ramp: 10, rise: 0.8, slope: 1.6, sharp: true }, path: [[0, 0], [164, 0], [216, 7], [230, 7], [239, 2.5], [304, 1], [330, 0]], from: 130, half: 5.5 },
+  // Killard Point: three cracks in the road on the cliff, five leaps down to a lower road, and the one over the roof of the white house.
+  { name: 'Killard cliff road', z: -782, more: { strips: ACROSS.map((lane) => ({ d: 112, lane, top: 1.35 })) }, gap: { d: 150, length: 30, ramp: 20, rise: 3.3, deep: 30 } },
+  { name: 'Killard drop', z: -810, more: {}, gap: { d: 230, length: 24, ramp: 18, rise: 2.2, deep: 9 }, path: [[0, 0], [125, 14.8], [230, 14.8], [254, 4.8], [274, 0.4], [284, 0]], from: 130 },
+  { name: 'Killard roof', z: -838, more: { strips: [-3, 3].map((lane) => ({ d: 186, lane, top: 1.35 })) }, gap: { d: 230, length: 52, ramp: 22, rise: 3.6, deep: 0 }, path: [[0, 0], [125, 7], [230, 7], [280, 4], [300, 1.8], [318, 0]], from: 130 },
+  // Killard Loop: over the hole with the sea in it, and from the top of the bull field down to the beach.
+  { name: 'Killard hole', z: -866, more: { strips: [-2.6, 2.6].map((lane) => ({ d: 190, lane, top: 1.35 })) }, gap: { d: 230, length: 41, ramp: 20, rise: 3.4, deep: 7 }, path: [[0, 0], [125, 5.4], [230, 5.4], [271, 0.4], [300, 0]], from: 130 },
+  { name: 'Killard bull field', z: -894, more: {}, gap: { d: 230, length: 50, ramp: 18, rise: 2.4, deep: 2 }, path: [[0, 0], [125, 34], [230, 34], [280, 12], [300, 4.6], [318, 0]], from: 130 },
 ];
 /** The run-up of a jump starts here. */
 export const RUN_UP = -REACH + 8;
@@ -118,6 +127,10 @@ const ways: Way[] = [
     patches: FIELDS.filter((f) => f.z === z).map(({ ground, from, to }) => ({ ground, from, to, fade: 4 })),
   }, (d) => (kinds.includes('water') ? GROUND - (GROUND - FORD) * smoothstep(ford.from, ford.from + 18, d) * (1 - smoothstep(ford.to - 18, ford.to, d)) : GROUND))),
 ];
+
+/** In the bull field the road comes through below its own jump, so this much of the gap is filled there. */
+const BULL = JUMPS.find((j) => j.name === 'Killard bull field')!;
+const under = (x: number, z: number): number => 24 * smoothstep(222, 226, x + REACH) * (1 - smoothstep(252, 260, x + REACH)) * (1 - smoothstep(9, 13, Math.abs(z - BULL.z)));
 
 /** How far a place is outside the flat ground. */
 const rim = (x: number, z: number): number => Math.max(Math.abs(x) - REACH - 6, NORTH - z, z - SOUTH);
@@ -155,7 +168,7 @@ export const yard: MapData = {
   branches: [],
   river: [],
   startS: 50,
-  land: (x, z) => GROUND + 18 * smoothstep(0, 16, rim(x, z)) + kicksAt(KICKS, x, z),
+  land: (x, z) => GROUND + 18 * smoothstep(0, 16, rim(x, z)) + kicksAt(KICKS, x, z) + under(x, z),
   ground: ({ x, z }) => [inField('mud', x, z), 0, 0],
   surface: () => 'dirt',
   strips: [],

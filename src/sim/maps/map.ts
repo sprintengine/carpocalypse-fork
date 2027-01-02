@@ -219,7 +219,7 @@ export interface MapData {
   /** Where the tanker goes, on a map for the heist. */
   haul?: Haul;
   /** A look of its own. Without one, a map with ways is a mountain in the snow, or a volcano where it has lava. */
-  look?: 'jungle' | 'scrap' | 'coast' | 'carnival' | 'runaway' | 'alps' | 'forest' | 'sand';
+  look?: 'jungle' | 'scrap' | 'coast' | 'carnival' | 'runaway' | 'alps' | 'forest' | 'sand' | 'killard';
   /** The kinds of ground that the ways are made of. Only a map with a `net` uses them. */
   grounds?: Record<string, Ground>;
   /** Something small that lies on the ground here, such as a puddle. Each tyre feels it alone. */
@@ -236,6 +236,8 @@ export interface MapData {
   lava?: (x: number, z: number) => number;
   /** Waves that wash over the road, and blowholes. Only a map with a `net` can have them. The sea gives back whoever falls into it at once. */
   shore?: Shore;
+  /** The sea gives back whoever falls into it at once, also on a map without waves. */
+  drowns?: true;
   /** A clown that bites, a floor that turns, bumpers and popcorn. */
   fair?: Fair;
   /** A train that crosses the roads. */
@@ -267,6 +269,8 @@ export interface MapData {
   strips: Strip[];
   /** So many metres behind the finish line the road ends, and the land drops away down a huge cliff. Only for a map that goes one way. See `chasm.ts`. */
   cliff?: number;
+  /** With this the land after the edge is that of the map itself, and not the usual cliff. People try to fly into a round hole in it, which is so wide around its middle. */
+  hole?: { x: number; z: number; wide: number; mouth: number };
   /** Places the scenery. */
   scatter: (kit: Scatter) => void;
   /** The shapes of the kinds of scenery that only this map has. */

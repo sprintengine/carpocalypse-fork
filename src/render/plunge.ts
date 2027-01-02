@@ -17,7 +17,7 @@ export const dustOf = (id: MapId): string => (LOOKS[id] ?? USUAL)[1];
 
 const f2 = (n: number): string => n.toFixed(4);
 /** True in a shader where the sea or a plain would lie over the cliff. */
-export const holeGlsl = (c: Chasm | null): string => (c ? `bool gone(vec2 p){ vec2 d = p - vec2(${f2(c.at.x)}, ${f2(c.at.z)}), q = vec2(d.x * ${f2(c.cos)} - d.y * ${f2(c.sin)}, d.x * ${f2(c.sin)} + d.y * ${f2(c.cos)}); return q.y > 1.0 && q.y < ${BOX.long.toFixed(1)} && abs(q.x) < ${BOX.half.toFixed(1)}; }` : 'bool gone(vec2 p){ return false; }');
+export const holeGlsl = (c: Chasm | null): string => (c && !c.hole ? `bool gone(vec2 p){ vec2 d = p - vec2(${f2(c.at.x)}, ${f2(c.at.z)}), q = vec2(d.x * ${f2(c.cos)} - d.y * ${f2(c.sin)}, d.x * ${f2(c.sin)} + d.y * ${f2(c.cos)}); return q.y > 1.0 && q.y < ${BOX.long.toFixed(1)} && abs(q.x) < ${BOX.half.toFixed(1)}; }` : 'bool gone(vec2 p){ return false; }');
 /** Cuts the cliff out of a plain that reaches under the map. */
 export function holed(mat: THREE.Material, c: Chasm): void {
   mat.onBeforeCompile = (s) => {
@@ -61,6 +61,7 @@ function sheet(light: number, from: [number, number], to: [number, number], cell
 /** The cliff at the end of the road, and the land around it that lies outside of the map. Nothing of it moves. */
 export function buildGorge(id: MapId, track: Track, c: Chasm, phone: boolean): THREE.Group {
   const group = new THREE.Group();
+  if (c.hole) return group;
   group.position.copy(c.at as THREE.Vector3);
   group.rotation.y = c.yaw;
   const [stone, , floor, light = 1] = LOOKS[id] ?? USUAL;

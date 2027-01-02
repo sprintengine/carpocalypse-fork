@@ -27,6 +27,7 @@ export const TEXT = {
     find: 'Find a fight',
     meet: 'Fight friends',
     play: 'Fight bots',
+    ranks: 'Leaderboards',
     /** On an iPhone, which shows the whole screen only from the home screen. */
     whole: 'Want full screen? Tap Share, then Add to Home Screen',
     // The season of the rally
@@ -139,6 +140,8 @@ export const TEXT = {
     runaway: { name: 'Runaway Train', line: 'Beat the train, or jump over it.' },
     scrapyard: { name: 'Scrapyard City', line: 'A city of scrap. You are the next piece.' },
     snowpark: { name: 'Snow Park', line: 'Straight down a mountain. Brakes are for cowards.' },
+    killardloop: { name: 'Killard Loop', line: 'Laps round the headland. Up the bull field in a spiral, and off the top onto the beach.' },
+    killard: { name: 'Killard Point', line: 'Over a house, round an island and into Burney’s Hole. Mind the cows, or do not.' },
     stormcoast: { name: 'Storm Coast', line: 'Stay on the low road and the waves wash you away.' },
     turini: { name: 'Rally Monte Carlo', line: 'Fourteen hairpins off the mountain. Snow, wet, dry, gravel, and then a wall.' },
     vargasen: { name: 'Rally Sweden', line: 'A narrow road through the woods. Snow, blue ice and one enormous jump.' },
@@ -276,6 +279,8 @@ export const TEXT = {
     /** Whoever is ready wants to know who is not. */
     waiting: (names: string[]) => (names.length > 2 ? `Waiting for ${names.length} slowpokes` : `Waiting for ${names.join(' and ')}`),
     timeUp: 'Time is up! Hit Ready',
+    /** Starts while somebody is not ready. */
+    anyway: 'Start without them',
     youKeep: 'They are all waiting for you!',
     youAnd: (names: string[]) => `Waiting for you and ${names.length > 1 ? `${names.length} slowpokes` : names[0]}`,
     jumpIn: 'Jump in',
@@ -387,6 +392,7 @@ export const TEXT = {
     wheel: 'The big wheel is loose!',
     train: 'The train is off the rails!',
     wave: 'Big wave!',
+    hole: 'Into Burney’s Hole!',
   },
 
   flags: {
@@ -523,6 +529,62 @@ export const TEXT = {
     pickIn: (seconds: number) => `Time to pick: ${seconds}`,
     nextIn: (what: string, seconds: number) => `${what} in ${seconds}`,
     isNext: (what: string) => `Next: ${what}`,
+  },
+
+  /** The leaderboards, and the page of everybody with their races. */
+  records: {
+    tabs: { all: 'Everyone', own: 'You' },
+    bot: 'Bot',
+    search: 'Hunt down a name',
+    orders: { wins: 'Most wins', rate: 'Best win rate', time: 'Best times' },
+    // The lists to narrow it down
+    when: 'When',
+    game: 'Game',
+    map: 'Map',
+    vehicle: 'Vehicle',
+    all: 'All',
+    days: (n: number) => (n ? `Last ${n} days` : 'All time'),
+    // What stands above the columns
+    driver: 'Driver',
+    races: 'Races',
+    wins: 'Wins',
+    rate: 'Win rate',
+    average: 'Avg place',
+    podiums: 'Top three',
+    best: 'Best time',
+    place: 'Place',
+    time: 'Time',
+    day: 'Day',
+    gap: 'Gap',
+    behind: (seconds: string) => `+${seconds}`,
+    // The page of somebody
+    lastSeen: (day: string) => `Last seen ${day}`,
+    onlyHere: 'Every race you drove in this browser. Nobody else sees this',
+    byMap: 'By map',
+    byVehicle: 'By vehicle',
+    newest: 'Last races',
+    metrics: { rate: 'Win rate', place: 'Place', time: 'Time' },
+    graphOf: {
+      rate: (n: number, days: boolean) => `Win rate over ${n} ${days ? 'days' : 'races'}`,
+      place: (n: number, days: boolean) => `Average place over ${n} ${days ? 'days' : 'races'}`,
+      time: (map: string) => `Times on ${map}`,
+    },
+    bestYet: 'Best so far',
+    eachRace: 'Each race',
+    eachDay: 'Best of the day',
+    record: (time: string) => `Best so far ${time}`,
+    came: (place: string, map: string) => `${place} on ${map}`,
+    // When there is nothing to show
+    nameless: 'You are nobody. Get a name and the boards will know you',
+    taken: 'A bot has that name already. Get your own and the boards will know you',
+    nameIt: 'Get a name',
+    nobody: 'Nobody here yet. Go and be the first',
+    few: (n: number) => `Nobody has ${n} races here yet`,
+    unknown: 'Never heard of them',
+    noRaces: 'You have not finished a single race. Go and wreck someone',
+    nothing: 'No races like that',
+    broken: 'The boards are down. Try again in a minute',
+    retry: 'Try again',
   },
 
   settings: {

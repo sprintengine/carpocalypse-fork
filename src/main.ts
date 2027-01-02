@@ -58,10 +58,13 @@ import type { Playing } from './playing';
 import { Podium } from './podium';
 import { Rate } from './rate';
 import { Nameplate } from './nameplate';
+import { scoreOf } from './net/tally';
 import { TEXT } from './text';
 import { VoteCards, type Vote } from './vote';
 import { screenNow } from './screen';
 import { presses } from './secret';
+import { keepRace } from './records';
+import type { RecordsScreen } from './recordsview';
 import { Settings } from './settings';
 import { Shots } from './shots';
 import { through, Watch } from './watch';
@@ -72,7 +75,7 @@ import { teach } from './learned/teach';
 import { gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
 import { PRIZE, SeasonScreen } from './season';
-import { nextStage } from './sim/season';
+import { nextStage, table } from './sim/season';
 import { Rally } from './sim/rally';
 import { DT, initPhysics, Race, READY } from './sim/race';
 import { racing } from './sim/out';
@@ -442,6 +445,7 @@ menu.onKind = (kind) => {
   link?.pick(kind);
 };
 plate.onName = (name) => {
+  if (menu.screen === 'records') records?.again();
   link?.call(name);
   menu.rename();
 };
@@ -617,7 +621,7 @@ document.addEventListener('visibilitychange', () => keepAwake(false));
 /** Behind the settings on the landing page, a race between bots goes on and on. Otherwise there are pictures over it. */
 let director: Director | null = null;
 /** Whether it is the landing page that is on the screen, or the cards on which people pick a game. */
-const inFront = (): boolean => current === 'menu' && (menu.screen === 'home' || menu.screen === 'pick' || menu.screen === 'plan');
+const inFront = (): boolean => current === 'menu' && (menu.screen === 'home' || menu.screen === 'pick' || menu.screen === 'plan' || menu.screen === 'records');
 function home(): void {
   // The yard has no menu, so whoever leaves it loads the game.
   if (yard || slides) return location.assign(location.pathname);
@@ -677,6 +681,7 @@ season.onGo = () => {
 function arrive(): void {
   const me = race!.racers[mine];
   const { stage: row, season: at } = season.finish(me.finishedAt!, mechanics()!.car(me).parts);
+  keepRace({ at: Date.now(), mode: 'rally', map: raced.map, kind: menu.car, place: row.place, of: table(season.season).length, wins: Number(row.place === 1), time: row.time / PACE });
   hud.timed(showing(), raced.map);
   const { skulls } = race!.track.map;
   won = earned(row.place, effects.stunts, skulls);
@@ -960,6 +965,26 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('online', () => link?.wake());
 $('#play').addEventListener('click', () => pickAlone(false));
+/** The leaderboards and everybody's races. They come once somebody wants to see them. */
+let records: RecordsScreen | null = null;
+$('#ranks').addEventListener('click', () => {
+  sound.start();
+  say('');
+  // They may be waiting for a lobby, which would take them away from there.
+  link?.leave();
+  link = null;
+  busyWith(true);
+  import('./recordsview').then((m) => {
+    busyWith(false);
+    if (current !== 'menu' || menu.screen !== 'home' || link) return;
+    records ??= new m.RecordsScreen($('#records'), () => plate.name, () => plate.show(input.pad.on));
+    records.open();
+    menu.show('records');
+  }, () => {
+    busyWith(false);
+    say(ROOM.noServer);
+  });
+});
 /** Nothing on the landing page says that there is a rally. Whoever presses the logo often enough finds it. */
 const knock = presses();
 $('#home h1 img').addEventListener('click', () => {
@@ -992,6 +1017,7 @@ $('#race').addEventListener('click', (e) => {
 });
 $('#back').addEventListener('click', () => {
   if (current === 'menu' && menu.fitting) menu.fit(false);
+  else if (current === 'menu' && menu.screen === 'records') records?.back() || menu.show('home');
   else if (current === 'menu' && menu.screen === 'garage') touring ? tour() : menu.show(link ? 'room' : 'pick');
   else if (current === 'menu' && menu.screen === 'season') untour();
   else if (current === 'menu' && menu.screen === 'pick' && link) uncard();
@@ -1059,6 +1085,10 @@ $('#start').addEventListener('click', () => {
   else if (l?.match === null) link?.ready(!l.ready[l.you]);
   else if (l?.left != null) link?.ready();
   else link?.go();
+});
+$('#anyway').addEventListener('click', () => {
+  sound.start();
+  if (!menu.turned) link?.anyway();
 });
 $('#onward').addEventListener('click', () => {
   sound.start();
@@ -1322,6 +1352,7 @@ onPress('#again', () => {
   sound.start();
   const l = link && menu.lobby;
   if (l && l.match === null && performance.now() - againAt < 600) return;
+  if (behind()) return link!.jump();
   waits = !!l && l.match === null && l.ready[l.you];
   if (waits) return link!.ready(false);
   sure = true;
@@ -1330,6 +1361,9 @@ onPress('#again', () => {
     readyUp(link);
   });
 });
+onPress('#without', () => link?.anyway());
+/** The party has started without this player, who still looks at the results and can jump in. */
+const behind = (): boolean => !!link && !link.following && !!menu.lobby?.racing && menu.lobby.match === null && menu.lobby.late;
 onPress('#other', () => {
   if (!link) {
     return busily(raced.map, () => {
@@ -1425,9 +1459,11 @@ function upcoming(now: number, dt: number): void {
   const again = $<HTMLButtonElement>('#again');
   const [ready, own] = [!!link && !!menu.lobby?.ready[menu.lobby.you], !!link && menu.lobby?.match === null];
   again.disabled = ready && !own;
-  if (again.classList.contains('undo') !== (ready && own)) againAt = now;
+  const label = own ? (behind() ? ROOM.jumpIn : ready ? AFTER.unready : AFTER.ready) : ready ? AFTER.ready : AFTER.startNow;
+  if (again.classList.contains('undo') !== (ready && own) || (label === ROOM.jumpIn) !== (again.textContent === ROOM.jumpIn)) againAt = now;
+  $('#without').hidden = !link || !menu.tired;
   again.classList.toggle('undo', ready && own);
-  set('#again', own ? (ready ? AFTER.unready : AFTER.ready) : ready ? AFTER.ready : AFTER.startNow);
+  set('#again', label);
   set('#other', link ? AFTER.changeVehicle : AFTER.raceAgain);
   const id = next?.map ?? null;
   if (id !== coming) [coming, comingAt] = [id, now];
@@ -1449,12 +1485,21 @@ input.onReset = () => {
   stage.stand();
 };
 
+/** Writes this race down for their own page, which only this browser has. */
+function remember(me: Race['racers'][number]): void {
+  if (!race || raced.mode === 'test') return;
+  const { place, won: first, time, kind } = scoreOf(race, me, raced.mode);
+  // Whoever jumped in has not driven the whole way.
+  keepRace({ at: Date.now(), mode: raced.mode, map: raced.map, kind, place, of: race.racers.length, wins: Number(first), time: late.includes(mine) ? null : time });
+}
 /** Gives out the points for the race on the screen. */
 function pay(): void {
   // Whoever watches the rest of the race has them already.
   if (paid) return;
   paid = true;
   const me = race!.racers[mine];
+  // The end of a race with friends comes back when the page loads again, and it counts once, as the points do.
+  if (garage.kept.paid !== raceSeed) remember(me);
   won = earned(race!.rules?.paid(me) ?? me.place, effects.stunts, race!.track.map.skulls, race!.rules?.worth(me));
   if (hunt) {
     const more = hunt.paid(race!);
@@ -1945,6 +1990,7 @@ function frame(now: number): void {
   // The rules move in steps, and the picture shows what lies between the last two of them, as it does for the vehicles.
   // The vehicles of the landing page are not in the garage, and neither are their lights.
   stage.timed(race ? race.time - DT * (1 - acc / DT) : 0, camera.position, menu.group.visible ? null : race);
+  for (const hit of stage.cows?.splice(0) ?? []) sound.cow(Math.max(0, 1 - camera.position.distanceTo(hit as unknown as THREE.Vector3) / 90) ** 2);
   stage.tick(clockT, seen, camera);
   soften(menu.group.visible || !!podium);
   sun.at(focus);

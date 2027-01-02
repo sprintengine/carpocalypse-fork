@@ -10,6 +10,8 @@ import { frost } from './frost';
 import { gulch } from './gulch';
 import { harbour } from './harbour';
 import { jungle } from './jungle';
+import { killard } from './killard';
+import { killardloop } from './killardloop';
 import { runaway } from './runaway';
 import { scrapyard } from './scrapyard';
 import { snowpark } from './snowpark';
@@ -29,6 +31,8 @@ export const MAPS = {
   stormcoast,
   carnival,
   runaway,
+  killard,
+  killardloop,
   ember,
   frost,
   gulch,

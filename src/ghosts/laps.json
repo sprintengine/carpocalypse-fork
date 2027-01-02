@@ -68,5 +68,19 @@
     "car": "stiletto",
     "seed": 4,
     "time": 182.50000000003735
+  },
+  "killard": {
+    "who": 4,
+    "fit": {},
+    "car": "stiletto",
+    "seed": 2,
+    "time": 281.76666666673907
+  },
+  "killardloop": {
+    "who": 4,
+    "fit": {},
+    "car": "stiletto",
+    "seed": 4,
+    "time": 274.9500000000786
   }
 }

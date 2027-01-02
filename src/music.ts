@@ -39,6 +39,8 @@ export const RACES = {
   harbour: ['digital-necrosis', 'glitch-avalanche-2', 'pressurized-frame', 'neon-dystopia', 'neon-inferno'],
   scrapyard: ['pressurized-frame', 'digital-necrosis', 'chugging-syncopated-riffs', 'neon-dystopia', 'neon-inferno'],
   ember: ['digital-necrosis', 'pressurized-frame', 'neon-dystopia', 'neon-inferno'],
+  killardloop: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs', 'neon-inferno', 'neon-dystopia'],
+  killard: ['chugging-syncopated-riffs', 'dusty-recklessness', 'neon-dystopia', 'pressurized-frame', 'neon-inferno'],
   turini: ['frantic-descent-two', 'sinister-slide', 'pressurized-frame', 'neon-dystopia', 'neon-inferno'],
   vargasen: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'neon-dystopia', 'neon-inferno'],
   dunesea: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs', 'neon-dystopia', 'neon-inferno'],
@@ -49,7 +51,7 @@ export const RACES = {
 
 export type Scene = Screen | 'race' | 'results';
 /** A track that also belongs to the next screen plays on without a break. */
-const SCREENS: Record<Exclude<Scene, 'race'>, Track[]> = { home: ['sinister-slide'], pick: ['dune-drifter'], plan: ['dune-drifter'], season: ['dune-drifter'], garage: ['dune-drifter'], room: ['dune-drifter'], results: ['sinister-slide'] };
+const SCREENS: Record<Exclude<Scene, 'race'>, Track[]> = { home: ['sinister-slide'], pick: ['dune-drifter'], plan: ['dune-drifter'], season: ['dune-drifter'], records: ['sinister-slide'], garage: ['dune-drifter'], room: ['dune-drifter'], results: ['sinister-slide'] };
 
 /** How long before a track runs out the next one is fetched, in seconds. */
 const EARLY = 12;

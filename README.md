@@ -44,7 +44,7 @@ When friends with your code are in a race already, Jump in takes over the vehicl
 done 70 percent of the way. Leave match brings the party back to a room of its own, and somebody alone to the landing page.
 
 The room of a party has no clock. Everybody presses Ready there, a green tick shows who has, and the race starts five seconds after the last one. Until then anybody can take it back.
-Before the first race a clock of 30 seconds, from the first one who is ready, tells people to hurry. When it is over nothing starts, and the room goes on waiting. After a race the next one starts by itself, as long as nobody is changing something.
+Before the first race a clock of 30 seconds, from the first one who is ready, tells people to hurry. When it is over nothing starts by itself, but whoever is ready can press Start without them. Then a bot drives for everybody who is not ready, until they jump in. After a race the next one starts by itself, as long as nobody is changing something.
 The room waits for whoever comes late, and for somebody whose connection was lost, but only for 20 seconds. Whoever is alone starts at once. The card of the game opens the fights and the rules of the party,
 which anybody in it can change between two races: up to ten games, which the party plays in their order, over and over, and how hard the bots play. Whoever goes there or to the garage is not ready any more.
 A party keeps all of this when it comes back from an open match.
@@ -198,6 +198,19 @@ whoever watches, until everybody has arrived, but for at most two minutes after 
 
 Whoever is still driving can vote once they are through. In a party anybody can also pick something else by hand, which ends the vote. In an open match only
 the vote decides. A room where nobody touches anything for two whole races waits for somebody to press the button, and an open match also for a vote.
+
+### Leaderboards
+
+The server writes down how every online race ends, and the landing page has a button for the leaderboards: the most wins, the best win rate of everybody with at least five races, and the best times on each map. People can narrow
+them down by game, map, vehicle and time. Whoever presses a name sees the page of that driver, with their wins, their places, graphs over time, and how they do on each map and with each vehicle. The bots are on the same boards
+with a little robot beside their name, and a graph on their page shows how their best times change from day to day.
+
+A driver is whoever types that name, so two people with the same name share a page. Nobody is on a leaderboard without a name of their own, and the names of the bots do not count. Only races and Hardcore have times, and whoever took over a bot in the middle of one gets
+a place but no time. Somebody who leaves before they are through is not written down.
+
+The page called You has every race of this browser, also those alone and the rallies. Only the browser keeps them (`src/records.ts`), up to a thousand of them, and they never go onto a leaderboard.
+
+`src/net/tally.ts` decides what is written down about a race, and `server/scores.ts` keeps it in SQLite. With `npm start` that is the file `scores.db`, or the one that `SCORES` names. On Cloudflare it is a database there, as `cloudflare/README.md` says.
 
 ### Changing weather
 

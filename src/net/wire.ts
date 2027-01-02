@@ -63,6 +63,8 @@ export type Ask =
   | { t: 'go' }
   /** Ready for the next race, or with `on: false` not any more. */
   | { t: 'ready'; on?: boolean }
+  /** Once the clock of a party has run out: whoever is ready starts without the others. */
+  | { t: 'anyway' }
   /** They are changing something, and their party must not start without them. With `on: false` they are done, but have not said that they are ready. */
   | { t: 'hold'; on: boolean }
   /** Whether they watch the rest of the race, now that they are through. */
