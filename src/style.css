@@ -336,7 +336,7 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 .loading { background: #2a1007; }
 .loading #menu, .loading #home { display: block; }
 .loading #home > :not(h1) { display: none; }
-.loading :is(#hud, #pad, #results, #pick, #plan, #season, #garage, #room) { visibility: hidden; }
+.loading :is(#hud, #pad, #results, #pick, #plan, #season, #garage, #room, #records) { visibility: hidden; }
 /* The loading screen of a match: what they play and how to win it, over the picture of the map. */
 #intro { background: #2a1007 center / cover; }
 .race.briefing #intro { display: grid; place-items: center; }
@@ -530,7 +530,7 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 .settings:is(.results, .race) #next { z-index: 6; inset: max(6px, env(safe-area-inset-top)) 0 auto; text-align: center; font-size: clamp(16px, 3.4vh, 26px); }
 /* Everything around a race. */
 #menu { --edge: max(5vw, 28px, env(safe-area-inset-left)); --edge-right: max(3vw, 22px, env(safe-area-inset-right)); --low: max(8vh, env(safe-area-inset-bottom)); }
-#home, #pick, #plan, #season, #garage, #room { position: absolute; inset: 0; display: none; }
+#home, #pick, #plan, #season, #garage, #room, #records { position: absolute; inset: 0; display: none; }
 [data-screen="home"] #home, [data-screen="pick"] #pick, [data-screen="plan"] #plan, [data-screen="garage"] #garage, [data-screen="room"] #room { display: block; }
 #menu button, #menu input { pointer-events: auto; }
 #menu button:focus-visible, #menu input:focus-visible, #back:focus-visible, .go:focus-visible { outline: 3px solid #ffd21f; outline-offset: 4px; }
@@ -552,6 +552,7 @@ h1 { position: absolute; left: calc(var(--edge) - 1vw); top: 9vh; width: min(150
 h1 img { pointer-events: auto; -webkit-user-drag: none; -webkit-tap-highlight-color: transparent; display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1.6vh rgb(38 12 4 / .55)); }
 #home nav { position: absolute; left: var(--edge); bottom: var(--low); display: flex; align-items: center; gap: clamp(8px, 1.2vw, 18px); }
 #home nav .plate { font-size: clamp(19px, 4.2vh, 36px); line-height: 1.1; text-transform: uppercase; }
+#ranks svg { width: .9em; margin-right: .4em; vertical-align: -.1em; fill: currentColor; }
 .note { position: absolute; font-weight: 600; font-size: clamp(16px, 3.4vh, 26px); text-shadow: 0 1px 4px rgb(38 12 4 / .8); }
 #whole { position: absolute; right: var(--edge); bottom: max(14px, env(safe-area-inset-bottom)); font-size: 15px; opacity: .85; }
 #home .note { left: var(--edge); bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }

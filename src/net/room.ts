@@ -16,6 +16,8 @@ import { PACE, type VehicleKind } from '../sim/vehicle';
 import { BUILDS as BUILD_TIME, choicesAfter, LONGEST_PLAN, PICKS, planFrom, sameGame, winner, type Ballot, type Choice } from './ballot';
 import { isFace, type Face } from './faces';
 import { Pace } from './pace';
+import type { Outcome } from './score';
+import { outcomeOf } from './tally';
 import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Tell, type Watching } from './wire';
 
 /** The way back to one browser. The room does not know what kind of connection it is. */
@@ -160,6 +162,10 @@ export class Room {
   /** Whether anybody has done anything since the last race ended, and how many races in a row went by without that. */
   private stirred = false;
   private idle = 0;
+  /** Hears how every race has ended. */
+  onScore: ((o: Outcome) => void) | null = null;
+  /** Who has got to the end of this race by themselves, by the number of their racer. They may have left the room by the time it is over. */
+  private readonly drove = new Map<number, string>();
   private emptyAt: number;
   private beatAt = 0;
   private pingsAt = 0;
@@ -765,6 +771,7 @@ export class Room {
     this.gears = grid.map((p, i) => gearIn(p, this.kinds[i]));
     this.late = [];
     this.had.clear();
+    this.drove.clear();
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode, this.sides, this.gears);
     this.race.harm = this.rule === 'full';
     this.race.fells = this.rule !== 'off';
@@ -924,6 +931,8 @@ export class Room {
       if (p.id < 0) continue;
       const r = race.racers[p.id];
       const quiet = now - p.heardAt;
+      // When their connection is gone a bot gets there, and that is not their race.
+      if (this.through(p) && !this.drove.has(p.id)) this.drove.set(p.id, p.send && quiet < GONE ? p.name : '');
       if (r.remote && quiet > QUIET) this.steer(r);
       if (quiet > GONE && quiet - (now - was) <= GONE) this.takeWheel(p);
     }
@@ -966,6 +975,7 @@ export class Room {
 
   /** Ends the race. The next one starts by itself a while later, but in a party not while somebody is changing something. Until the vote is over, that is the same game on its next map. */
   end(): void {
+    this.score();
     for (const p of this.players) {
       // Whoever came back during the race has their minute now.
       if (p.id < 0 && p.drivesTo < Infinity) p.drivesTo = this.now() + FINISHES;
@@ -992,6 +1002,17 @@ export class Room {
     }
     this.gate();
     this.tellRoom();
+  }
+
+  /** Writes down how the race has ended, for the leaderboards. */
+  private score(): void {
+    const { race, onScore } = this;
+    // When everybody has left on the way, nobody knows how it would have ended.
+    if (!race || !onScore || !this.drove.size) return;
+    // Whoever is still on the way has a place as well, but no time.
+    for (const p of this.players) if (p.id >= 0 && !this.drove.has(p.id)) this.drove.set(p.id, p.send && this.now() - p.heardAt < GONE ? p.name : '');
+    const o = outcomeOf(race, this.map, this.mode, this.drove, new Set(this.had.values()));
+    if (o.scores.length) onScore(o);
   }
 
   close(): void {

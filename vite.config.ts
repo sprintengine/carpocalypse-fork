@@ -39,7 +39,7 @@ export default defineConfig({
   // The game server is one file that needs nothing else beside it.
   ssr: { noExternal: true },
   // In development the game server runs beside this one, with `npm start`.
-  server: { proxy: { '/ws': { target: 'ws://127.0.0.1:8792', ws: true } } },
+  server: { proxy: { '/ws': { target: 'ws://127.0.0.1:8792', ws: true }, '/api': 'http://127.0.0.1:8792' } },
   // Some tests drive whole races, which takes long on a busy computer.
   test: { testTimeout: 60_000 },
   build: {

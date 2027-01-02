@@ -16,6 +16,8 @@ const BUTTONS: Record<string, string> = {
   '#pick': '#pick button',
   '#plan': '#plan button',
   '#season': '#season button',
+  // While one of its lists is open, nothing else can be reached.
+  '#records': '#records:not(:has(.open)) :is(.top, .filters, .body) button, #records .open .list button',
   '#room': '#room button, #vote button, #call',
   '#results': '#vote button, #results button',
   '#badge': '#letters button, #faces button, #badge .go',
@@ -134,6 +136,12 @@ export class PadMenu {
       if (start) $('#planned').click();
       else if (yes) settled && this.press();
       else if (hit(BUTTON.X)) $('#fights li:has(.at) .cut')?.click();
+      else if (no) $('#back').click();
+      else move();
+    } else if (where === 'records') {
+      const tabs = all('#records .tabs button');
+      if (way) tabs[(tabs.findIndex((t) => t.ariaSelected === 'true') + way + tabs.length) % tabs.length].click();
+      else if (yes) settled && this.press();
       else if (no) $('#back').click();
       else move();
     } else if (where === 'season') {
@@ -263,6 +271,7 @@ export class PadMenu {
         case '#rig': return all('#offers [aria-pressed="true"]');
         case '#pick': return [...all('#modes [aria-pressed="true"]'), ...all('#maps [aria-pressed="true"]')];
         case '#plan': return all('#planned');
+        case '#records': return [...all('#records .open [aria-pressed="true"]'), ...all('#records .tabs [aria-selected="true"]')];
         case '#season': return [...all('#service button'), ...all('#stage')];
         case '#room': return [...all('#start'), ...vote, ...all('#code')];
         case '#results': return [...vote, ...all('#again')];
@@ -285,6 +294,7 @@ export class PadMenu {
       case '#fit': return [['yes', SAYS.tryOn], ['look', SAYS.turn], back];
       case '#rig': return [['turns', SAYS.slot], ['yes', SAYS.tryOn], ['look', SAYS.turn], back];
       case '#pick': return [pick, ...(menu.pick.any ? [] : [['turns', SAYS.map] as Tip]), back];
+      case '#records': return [pick, ['turns', SAYS.tab], back];
       case '#plan': return [pick, ...(b?.closest('li')?.querySelector('.cut') ? [['swap', SAYS.erase] as Tip] : []), back];
       case '#badge': return [pick, ['swap', SAYS.erase], ...(this.plate.code ? [] : [['turns', SAYS.picture] as Tip]), ['menu', TEXT.page.done], back];
       case '#settings': {
