@@ -127,6 +127,7 @@ export class Effects {
   /** The race is gone, and nobody in it comes down any more. */
   clear(): void {
     this.fallen.clear();
+    this.burns.clear();
     this.events.clear();
     this.sea.clear();
     this.rides.clear();
@@ -236,7 +237,7 @@ export class Effects {
   }
 
   /** Somebody is out for good, and that is the biggest bang of all: a flash, a ball of fire, a ring of dust along the ground and burning pieces. */
-  boom(at: V3, me: boolean, near: number, { stage: { fx }, demo }: Playing): void {
+  private boom(at: V3, me: boolean, near: number, { stage: { fx }, demo }: Playing): void {
     const few = this.phone || this.lean ? 0.5 : 1;
     fx.burst(at, 3, 0, 1, { kind: 'glow', colour: '#fffbe8', size: 9, life: 0.25, alpha: 1, grow: 0.8 });
     fx.burst(at, 30 * few, 11, 11, { kind: 'glow', colour: '#ff6a10', size: 3, life: 0.95, alpha: 1, grow: 0.8 });
@@ -281,6 +282,30 @@ export class Effects {
     for (let i = dt * (this.lean ? 25 : 60); i > Math.random(); i--) fx.emit(fuse.tip, v3(0, 2.2, 0), { kind: 'glow', colour: i % 2 < 1 ? '#ffd24a' : '#ff8a1c', size: 0.13, life: 0.45, alpha: 1, gravity: 9, spread: 2.4, grow: -0.5 });
     if (Math.random() < dt * 14) fx.emit(fuse.tip, v3(0, 1.4, 0), { colour: '#b9b0a8', size: 0.3, life: 0.8, alpha: 0.4, grow: 2 });
   }
+
+  /** Whoever has hit the rocks of the cliff at the end of the road a few times blows up, and burns from then on. */
+  private plunged(dt: number, on: Playing): void {
+    const { race, actors, mine, stage: { fx } } = on;
+    if (!race.cliff) return;
+    for (const r of race.racers) {
+      if (!r.plunge?.burns || r.gone) {
+        this.burns.delete(r.id);
+        continue;
+      }
+      const { position: p } = actors.list[r.id].model.root;
+      const far = p.distanceTo(this.camera.position);
+      if (!this.burns.has(r.id)) {
+        this.burns.add(r.id);
+        this.boom(p, r.id === mine, Math.max(0, 1 - far / 190), on);
+      }
+      if (far > 260) continue;
+      const often = dt * (far < 60 ? 24 : 7) * (this.phone || this.lean ? 0.5 : 1);
+      const at = (): V3 => v3(p.x + (Math.random() - 0.5) * 1.6, p.y + 0.5, p.z + (Math.random() - 0.5) * 1.6);
+      if (Math.random() < often) fx.emit(at(), v3(0, 3, 0), { kind: 'glow', colour: Math.random() < 0.5 ? '#ff6a10' : '#ffb52e', size: 1.3, life: 0.6, alpha: 0.9, grow: -0.3 });
+      if (Math.random() < often * 0.5) fx.emit(at(), v3(1, 5, 0), { colour: '#2b2624', size: 1.6, life: 2.6, alpha: 0.5, grow: 2.4 });
+    }
+  }
+  private readonly burns = new Set<number>();
 
   /** A flag was taken, dropped, sent home or brought to the other base. */
   private flagged(e: Extract<RaceEvent, { type: 'flag' }>, { stage, teams }: Playing): void {
@@ -823,6 +848,7 @@ export class Effects {
     this.rides.tick(dt, on);
     this.rails.tick(dt, on);
     this.burning(dt, on);
+    this.plunged(dt, on);
     this.hurt(on);
     this.suffering(dt, on);
     // Weak machines have enough to do without the small splashes.

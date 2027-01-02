@@ -11,7 +11,7 @@ export const OUTBREAK = {
   size: 12,
   rounds: 3,
   /** How long a round takes when somebody stays healthy. */
-  limit: 90 * PACE,
+  limit: 120 * PACE,
   /** Before every round but the first one, everybody stands in their new place for so long. */
   ready: 3.5 * PACE,
   /** How long the first one who is infected has to wait after the others have left. */

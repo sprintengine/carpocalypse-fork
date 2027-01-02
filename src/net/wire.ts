@@ -1,4 +1,3 @@
-import type { Leap } from '../sim/plunge';
 import { RACERS, type Moving, type Race, type Racer, type Underway } from '../sim/race';
 import { TOLD } from '../sim/bombs';
 import type { Hunted } from '../sim/bounty';
@@ -104,8 +103,6 @@ export type Tell =
   | { t: 'sorry'; why: 'full' | 'racing' }
   /** Who did what best so far, for everybody who has finished. */
   | { t: 'awards'; awards: Award[] }
-  /** How everybody who has finished came over the line. */
-  | { t: 'leaps'; leaps: [id: number, leap: Leap][] }
   /** The bot `id` has lost its temper, and is after `at`. */
   | { t: 'rage'; id: number; at: number }
   | { t: 'end' }

@@ -182,7 +182,7 @@ test('whoever is out and alone in a room watches on, and can race again at once'
   expect(a.starts).toBe(2);
 });
 
-test('after the end of a convoy the others still come down and stop at the bottom, and nothing about the result changes', () => {
+test('after the end of a convoy the others still come down and fall off the cliff, and nothing about the result changes', () => {
   const race = new Race(trackOf('snowpark'), ['jeep'], 3, undefined, undefined, undefined, 'convoy');
   const game = convoyOf(race)!;
   const run = (seconds: number): void => {
@@ -208,11 +208,11 @@ test('after the end of a convoy the others still come down and stop at the botto
   expect(race.going).toBe(false);
   expect(kept()).toBe(before);
   // The last ones still push the others about for a while, and may even hit one that has stopped with a missile.
-  run(8);
+  run(24);
   const stopped = new Set<number>();
   for (let k = 0; k < 8; k++) {
     run(1);
-    for (const r of race.racers) if (Math.abs(r.vehicle.speed) < 3) stopped.add(r.id);
+    for (const r of race.racers) if (r.plunge?.done || Math.abs(r.vehicle.speed) < 3) stopped.add(r.id);
   }
   for (const r of race.racers) if (r.finishedAt === null) expect([r.progress >= race.goal, stopped.has(r.id)]).toEqual([true, true]);
   race.dispose();

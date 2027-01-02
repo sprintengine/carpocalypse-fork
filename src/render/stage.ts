@@ -23,7 +23,7 @@ import { canopy, type Felled, JUNGLE, jungleGeometry, jungleSky, jungleSoil, jun
 import { rallyGeometry, roadKinds, WINTER, winterGround, winterSky } from './rally';
 import { HARBOUR, harbourGround, harbourSky } from './harbour';
 import { harbourThings } from './harbourworks';
-import { buildBar, buildGorge } from './plunge';
+import { buildGorge } from './plunge';
 import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
 import type { View } from './level';
 import { roofShade } from './roadside';
@@ -84,8 +84,6 @@ export interface Stage {
   foot: V3 | null;
   /** Gets the ground around a place ready at once, for when the camera jumps there. */
   arrive: (eye: THREE.Vector3) => void;
-  /** The bar across the road to the cliff behind the finish line, on a map with laps. Whoever shows a race takes it away in time. */
-  bar: THREE.Group | null;
   /** Puts the sky around a place. */
   around: (eye: THREE.Vector3) => void;
   tick: (t: number, dt: number, camera: THREE.Camera) => void;
@@ -177,8 +175,6 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   const parts = jungle ? forest() : gulch ? canyon(false) : long ? wide() : canyon();
   group.add(...parts.add);
   if (track.chasm) group.add(buildGorge(id, track, track.chasm, phone));
-  const bar = track.chasm && buildBar(track, track.chasm);
-  if (bar) group.add(bar);
   // Only the cars by their parts feel the puddles, so nobody else sees them.
   const pools = poolMeshes(track, track.pools.map((p) => p.dips));
   if (pools.length) group.add(...pools);
@@ -276,7 +272,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   const clear = jungle ? Math.min(1.2, view.clear) : view.clear;
   air.fog = [air.fog[0] * clear, air.fog[1] * clear];
   return {
-    id, track, bar, props, shade, fx, group, scenery, woods, sky: parts.sky, air, foot: parts.foot, arrive: parts.arrive, around: parts.around,
+    id, track, props, shade, fx, group, scenery, woods, sky: parts.sky, air, foot: parts.foot, arrive: parts.arrive, around: parts.around,
     small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell, bump: parts.bump, landed,
     topple: (i, vel) => {
       const p = props[i];
