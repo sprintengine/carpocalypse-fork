@@ -38,5 +38,13 @@ export function openBook(place: string): Book {
     db = new DatabaseSync(':memory:');
   }
   const scores = new Scores((sql, ...values) => db.prepare(sql).all(...values));
-  return { save: (o) => scores.save(o, Date.now()), answer: (p) => scores.answer(queryFrom(p), Date.now()) };
+  const save = (o: Outcome): void => {
+    try {
+      scores.save(o, Date.now());
+    } catch (e) {
+      // A full disk must not take the race down with it.
+      console.error('The end of a race got lost', e);
+    }
+  };
+  return { save, answer: (p) => scores.answer(queryFrom(p), Date.now()) };
 }
