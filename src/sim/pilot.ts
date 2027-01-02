@@ -381,6 +381,12 @@ export abstract class Pilot<M extends Mind = Mind> {
     this.free(r, mind, angle);
   }
 
+  /** There is no room to turn round by `angle` without driving backwards. */
+  protected narrow(r: Racer, _angle: number): boolean {
+    const { x, z } = r.vehicle.pos;
+    return this.contest.nav.roomAt(x, z) < 9;
+  }
+
   /** Gets away from whatever they are stuck on: backwards first, and later with some help. */
   protected free(r: Racer, mind: M, angle: number): void {
     const { time } = this.race;
@@ -398,7 +404,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     const { real } = r.vehicle;
     mind.still = Math.abs(speed) < (real ? 0.8 : 1.5) && grounded ? mind.still + this.race.world.timestep : 0;
     // In a narrow place they turn round in several goes.
-    if (Math.abs(angle) > 1.7 && Math.abs(speed) < 8 && (mind.lines || this.contest.nav.roomAt(pos.x, pos.z) < 9 * this.own(r).turns) && !mind.prey) Object.assign(mind, { back: BACK.turns, still: 0 });
+    if (Math.abs(angle) > 1.7 && Math.abs(speed) < 8 && (mind.lines || this.narrow(r, angle)) && !mind.prey) Object.assign(mind, { back: BACK.turns, still: 0 });
     if (mind.still > (real ? 1 : 0.6)) Object.assign(mind, { back: BACK.stuck, still: 0 });
     // Not when there is lava behind them.
     const { fwd } = r.vehicle;

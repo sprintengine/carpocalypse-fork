@@ -28,6 +28,8 @@ const CLOSING = { least: 8, more: 0.3 };
 const SEEN = 46;
 /** Bots know many places to flee to, and look at so many of them each time, and at one more for each two who are infected. */
 const LOOK = 8;
+/** How wide the circle is on which they turn round, and how much room it needs, in metres. */
+const ROUND = { wide: 6.5, room: 2.5 };
 /** Somebody infected heads others off up to `far` metres ahead of them, and counts on driving this fast, in m/s. */
 const CUT = { far: 60, pace: 26 };
 /** How well they play on the easiest level and in carnage, from 0 to 1. */
@@ -78,6 +80,19 @@ export class Herd extends Pilot<Mind> {
 
   protected override rushes(r: Racer): boolean {
     return this.plague.sick(r) || this.minds[r.id].scared;
+  }
+
+  /** In a chase every second counts, so they only drive backwards when something stands on the circle that they would drive round. */
+  protected override narrow(r: Racer, angle: number): boolean {
+    const { nav } = this.plague;
+    const { pos, fwd } = r.vehicle;
+    const side = Math.sign(angle) || 1;
+    for (let a = 0.35; a < Math.min(Math.abs(angle), 2.8); a += 0.35) {
+      const [on, out] = [ROUND.wide * Math.sin(a), ROUND.wide * (1 - Math.cos(a)) * side];
+      const [x, z] = [pos.x + fwd.x * on - fwd.z * out, pos.z + fwd.z * on + fwd.x * out];
+      if (nav.roomAt(x, z) < ROUND.room * this.own(r).turns || nav.kindAt(x, z) === 'gap') return true;
+    }
+    return false;
   }
 
   moved(r: Racer): void {
@@ -182,7 +197,7 @@ export class Herd extends Pilot<Mind> {
         // The others who are after the same one count, so that they spread out.
         const others = race.racers.filter((q) => q !== r && q.bot && this.plague.sick(q) && this.minds[q.id].after === o).length;
         // Somebody may stand where no way leads, such as close to a wall, and is not safe there.
-        const far = nav.costAt(way, ...nav.nearest(o.vehicle.pos.x, o.vehicle.pos.z)) * (o === old ? 0.8 : 1) + others * 14 * like.others + this.rand() * 8;
+        const far = nav.costAt(way, ...nav.nearest(o.vehicle.pos.x, o.vehicle.pos.z)) * (o === old ? 0.8 : 1) + others * 14 * like.others + this.behind(r, o) * 8 * like.round + this.rand() * 8;
         if (far < least) [least, mind.after] = [far, o];
       }
       mind.until = race.time + 2 + this.rand();
@@ -217,6 +232,13 @@ export class Herd extends Pilot<Mind> {
     }
     const [x, z] = nav.nearest(q.x + lead[0], q.z + lead[1]);
     return { x, z, way: nav.to(x, z, dry), most: 60, who: mind.after };
+  }
+
+  /** How much they would have to turn round for somebody, from 0 to 1. */
+  private behind(r: Racer, o: Racer): number {
+    const { pos, fwd } = r.vehicle;
+    const [dx, dz] = [o.vehicle.pos.x - pos.x, o.vehicle.pos.z - pos.z];
+    return (1 - (dx * fwd.x + dz * fwd.z) / (Math.hypot(dx, dz) || 1)) / 2;
   }
 
   /** The last metres to somebody who hides where no way leads. Only lava keeps them away. */

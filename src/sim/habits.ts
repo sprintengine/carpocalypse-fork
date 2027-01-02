@@ -7,7 +7,7 @@ import type { VehicleKind } from './vehicle';
 export const DRIVING = ['brake', 'turn', 'tight', 'save', 'boost', 'look', 'arrive', 'lead', 'hand', 'danger'] as const;
 /** What they do in each game. The text beside the number says what it is. */
 export const PLAYING = {
-  hunting: ['closing', 'closes', 'seen', 'others', 'meet', 'cut', 'rush', 'askew', 'turns'],
+  hunting: ['closing', 'closes', 'seen', 'others', 'round', 'meet', 'cut', 'rush', 'askew', 'turns'],
   hunted: ['afraid', 'stroll', 'past', 'round', 'tries', 'again', 'shy', 'bomb', 'swerve', 'rush', 'askew', 'turns', 'hop'],
   hill: ['foe', 'guard', 'door', 'comes', 'more', 'edge', 'stands', 'cone', 'bomb'],
   flags: ['foe', 'guard', 'threat', 'hot', 'cover', 'cone', 'bomb', 'back'],

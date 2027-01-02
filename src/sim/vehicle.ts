@@ -343,6 +343,8 @@ export class Vehicle {
   readonly worn = { pull: 1, top: 1, brake: 1, grip: 1, springs: 1 };
   /** How hard the engine pulls and how fast it goes at most, compared with normal. In a race it is the same for everybody. */
   boost = 1;
+  /** How well its tyres hold, compared with normal. */
+  holds = 1;
   /** How fast the rules of the game let it go, with a boost or without, compared with normal. */
   limit = 1;
   /** They are on an arena. Those are steeper and icier than any road, and nobody has a run-up there, so the cars get away from a stand better. */
@@ -699,7 +701,7 @@ export class Vehicle {
     const { worn } = this;
     const strong = s.accel * (this.fit.body === 'ram' ? RAM_PLATE.pull : this.fit.body === 'jack' ? JACK.pull : 1) * (shoes === 'soft' ? lerp(SOFT.pull, 1, slick) : 1) * (1 - this.harm.engine * HARMED.pull) * worn.pull;
     const bare = !this.oiled ? dry : this.chained ? Math.min(dry, CHAINS.oiled) : soft * Math.min(ground, OILED);
-    const gripMul = bare * (feel?.grip ?? 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide) * worn.grip;
+    const gripMul = bare * (feel?.grip ?? 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide) * worn.grip * this.holds;
 
     const slip = slipOn(hold, mire, this.oiled || !pro ? undefined : lies ?? (real ? undefined : this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip));
     const traction = real ? Math.max(real.traction, lies?.help ?? 0) : undefined;
