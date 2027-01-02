@@ -37,7 +37,7 @@ export interface Query { name: string; bots: boolean; order: Order; mode: string
 
 /** Everything that a page can ask for. Any other word would be a question that nobody has the answer to yet, and the database would have to look for it each time. */
 const ALL_MODES: Record<Mode, 1> = { race: 1, flags: 1, hill: 1, infected: 1, last: 1, hardcore: 1, convoy: 1, heist: 1, rally: 1, test: 1 };
-const ALL_MAPS: Record<MapId, 1> = { canyon: 1, snowpark: 1, cauldron: 1, jungle: 1, stormcoast: 1, carnival: 1, runaway: 1, ember: 1, frost: 1, gulch: 1, dunes: 1, harbour: 1, scrapyard: 1, turini: 1, vargasen: 1, dunesea: 1, yard: 1, drift: 1 };
+const ALL_MAPS: Record<MapId, 1> = { canyon: 1, snowpark: 1, cauldron: 1, jungle: 1, stormcoast: 1, carnival: 1, runaway: 1, ember: 1, frost: 1, gulch: 1, dunes: 1, harbour: 1, killard: 1, scrapyard: 1, turini: 1, vargasen: 1, dunesea: 1, yard: 1, drift: 1 };
 const ALL_KINDS: Record<VehicleKind | RallyCar, 1> = { jeep: 1, bike: 1, buggy: 1, truck: 1, tanker: 1, tempest: 1, valkyrie: 1, stiletto: 1, basilisk: 1 };
 const word = (s: string | null, all: Record<string, 1>): string => (s && Object.hasOwn(all, s) ? s : '');
 export function queryFrom(p: URLSearchParams): Query {
