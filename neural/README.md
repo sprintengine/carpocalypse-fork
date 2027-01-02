@@ -1,7 +1,7 @@
 # Bots that learned by themselves
 
-Small neural networks that learned to race by trial and error. In a race against bots on Carnage, in Last One Rolling and in Convoy, they drive all nineteen: one net for each vehicle on each of the
-seven race maps, in `src/learned/brains/`. Those whose names end in `-real` drive the realistic cars of a race. The others drive the cars of before, in the games that still have them. The four characters of a vehicle share its net, and it is told who is at the wheel: how much temper they have, how sly
+Small neural networks that learned to race by trial and error. In a race against bots on Carnage, in Last One Rolling and in Convoy, they drive all nineteen: one net for each vehicle on each of
+nine race maps, in `src/learned/brains/`. Those whose names end in `-real` drive the realistic cars of a race. The others drive the cars of before, in the games that still have them. The four characters of a vehicle share its net, and it is told who is at the wheel: how much temper they have, how sly
 they are, and what is fitted to their vehicle. Online the server drives them in the same way. Easy games and the other modes keep the bots of `src/sim/bots.ts`.
 
 What the game needs is in `src/learned/`:
@@ -46,6 +46,8 @@ Everything can be watched while it happens. With `--live <folder>`, or `NEURAL_L
 put a number called `score` in the row, higher for better, and the page draws that too.
 
 A new map or vehicle has no net to start from. Without a `state.npz`, `learn.py` begins with one that knows nothing, and learns all the maps in a few hours.
+The two maps of Killard Point began with a net of Storm Coast. One net for all vehicles practised on both of them for two hours, `learn.py --map killardloop,killard --crowd 1`, and then every
+vehicle went on from that one by itself, for seven to fifteen minutes on each map. That was much quicker than five nets that start on their own.
 When something else is to be seen, `look` puts it last, so that the old nets still work.
 
 ## Other games
