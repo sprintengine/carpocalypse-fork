@@ -44,8 +44,8 @@ const LINES = { near: 6, lost: 18, last: 22, round: 16 };
 const THINK = { least: 4, more: 6 };
 /** How hard they brake and turn, in m/s². */
 const HARD = { brake: 9, turn: 9.5 };
-/** Whoever hunts boosts as soon as they may be this much faster than they are, in m/s, and keeps so much of it. */
-const RUSH = { more: 6, saves: 0.12 };
+/** Whoever hunts boosts as soon as they may be this much faster than they are, in m/s, and keeps so much of it. In an easy game they keep `gentle` more. */
+const RUSH = { more: 6, saves: 0.12, gentle: 0.2 };
 /** For how long they drive backwards to turn round in a narrow place, and when they are stuck, in seconds. */
 const BACK = { turns: 2, stuck: 1.1 };
 /** They pull the handbrake when they have to turn by more than `angle` at a speed between these, in m/s, until the back is this far out, in radians. */
@@ -374,7 +374,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     const far = Math.hypot(tx, tz);
     // Where there are jumps they keep some of their boost for the next one.
     const later = !mind.jump && contest.arena.crossings.some((q) => q.jump) ? SAVES.later : 0;
-    c.boost = v.grounded > 1 && r.fuel > (v.lit ? v.dregs : mind.jump ? SAVES.jump : (rush ? RUSH.saves : SAVES.usual + later) * own.save + (rush ? 0 : between(this.bite(r), SAVES.gentle, 0))) && straight && (mind.jump || (mind.prey ? far > 6 * own.boost : far > 24 * own.boost && nav.roomAt(pos.x, pos.z) > 6));
+    c.boost = v.grounded > 1 && r.fuel > (v.lit ? v.dregs : mind.jump ? SAVES.jump : (rush ? RUSH.saves : SAVES.usual + later) * own.save + between(this.bite(r), rush ? RUSH.gentle : SAVES.gentle, 0)) && straight && (mind.jump || (mind.prey ? far > 6 * own.boost : far > 24 * own.boost && nav.roomAt(pos.x, pos.z) > 6));
     c.bomb = this.bombs(r);
     c.move = race.moves.wise(r, (metres) => Math.abs(angle) < 0.2 && nav.clear(pos.x, pos.z, pos.x + v.fwd.x * metres, pos.z + v.fwd.z * metres, 4), mind.prey, own.hop);
     if (!v.grounded) Object.assign(c, { throttle: 0.5, brake: 0, steer: 0, boost: false });

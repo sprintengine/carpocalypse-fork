@@ -32,7 +32,7 @@ const LOOK = 8;
 /** How wide the circle is on which they turn round, and how much room it needs, in metres. */
 const ROUND = { wide: 6.5, room: 2.5 };
 /** Somebody infected heads others off up to `far` metres ahead of them, and counts on driving this fast, in m/s. */
-const CUT = { far: 60, pace: 26 };
+const CUT = { far: 60, pace: 26, round: 1.2 };
 /** How well they play on the easiest level and in carnage, from 0 to 1. */
 const WITS = { easy: 0.2, carnage: 0.9 };
 /** A bomb is for somebody who is right behind, and not more often than this, in seconds. */
@@ -223,16 +223,19 @@ export class Herd extends Pilot<Mind> {
     const pace = Math.hypot(vel.x, vel.z);
     const cut = clamp(0.5 * like.cut * wits, 0, 1);
     if (pace > 4 && cut > 0.05) {
-      const own = nav.to(pos.x, pos.z, dry);
       let far = 0;
       for (let d = 6; d <= CUT.far; d += 6) {
         const [a, b] = [q.x + (vel.x / pace) * d, q.z + (vel.z / pace) * d];
         if (!nav.good(a, b)) break;
         far = d;
-        if (nav.costAt(own, a, b) / CUT.pace <= d / pace) break;
+        // Their own way there is a little longer than the straight line.
+        if ((Math.hypot(a - pos.x, b - pos.z) * CUT.round) / CUT.pace <= d / pace) break;
       }
-      lead[0] += ((vel.x / pace) * far - lead[0]) * cut;
-      lead[1] += ((vel.z / pace) * far - lead[1]) * cut;
+      // Nothing is known about what lies behind a ramp or a jump.
+      if (far) {
+        lead[0] += ((vel.x / pace) * far - lead[0]) * cut;
+        lead[1] += ((vel.z / pace) * far - lead[1]) * cut;
+      }
     }
     const [x, z] = nav.nearest(q.x + lead[0], q.z + lead[1]);
     return { x, z, way: nav.to(x, z, dry), most: 60, who: mind.after };

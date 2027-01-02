@@ -1,16 +1,25 @@
-/** Lets the bots of infected learn one side at a time: `node chases.mjs <hunting|hunted> <folder> <width> <seed> <minutes>`. Everybody on that side has habits of their own, drawn by lot around those of their vehicle in `<folder>/<side>.json`, and it writes how each of them did. The other side stays as it is, and is a mix of three ways to play. The habits are the logarithms of their factors. With `LEVEL=<level>` the match has that level, and the healthy always play as in carnage, so that nobody learns to catch only beginners. */
+/** Lets the bots of infected learn one side at a time. `node chases.mjs start <folder>` makes a folder for that from the habits in the game, and after it comes `node chases.mjs <hunting|hunted> <folder> <width> <seed> <minutes>`. Everybody on that side has habits of their own, drawn by lot around those of their vehicle in `<folder>/<side>.json`, and it writes how each of them did. The other side stays as it is, and is a mix of three ways to play. The habits are the logarithms of their factors. With `LEVEL=<level>` the match has that level, and the healthy always play as in carnage, so that nobody learns to catch only beginners. */
 import './real';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Bite } from '../src/sim/cast';
 import { DRIVING, habits, habitsOf, PLAYING, type Habit, type Habits, type Side } from '../src/sim/habits';
 import type { Herd } from '../src/sim/herd';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';
 import { initPhysics, Race, type Racer } from '../src/sim/race';
+import { KINDS } from '../src/sim/vehicle';
 
 const [side, folder, wide, first, minutes] = process.argv.slice(2) as [Side, string, string, string, string];
 const other: Side = side === 'hunting' ? 'hunted' : 'hunting';
 const keysOf = (s: Side): Habit[] => [...DRIVING, ...PLAYING[s]];
+if ((side as string) === 'start') {
+  mkdirSync(`${folder}/data`, { recursive: true });
+  const write = (name: string, what: object): void => writeFileSync(`${folder}/${name}.json`, JSON.stringify(what));
+  write('keys', { hunting: keysOf('hunting'), hunted: keysOf('hunted') });
+  for (const s of ['hunting', 'hunted'] as const) write(s, Object.fromEntries(KINDS.map((kind) => [kind, keysOf(s).map((key) => Math.log(habitsOf('infected', 'carnage', kind, s)[key]))])));
+  writeFileSync(`${folder}/side`, 'hunting\n');
+  process.exit();
+}
 const read = (s: Side): Record<string, number[]> => JSON.parse(readFileSync(`${folder}/${s}.json`, 'utf8'));
 const middle = { [side]: read(side), [other]: read(other) } as Record<Side, Record<string, number[]>>;
 const maps = ['ember', 'frost', 'gulch', 'dunes', 'harbour'] as MapId[];

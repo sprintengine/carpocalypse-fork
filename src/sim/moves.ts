@@ -755,7 +755,7 @@ export class Moves {
       if (this.missiles.some((m) => m.at === r.id && len(sub(m.pos, pos)) < 30)) return clear((speed + HOP.forward) * (move === 'glide' ? 3 : 1.7), true);
       const { infected } = this.race;
       // Somebody infected wants to touch them and not to fly over them, but the burst brings them closer.
-      if (infected?.sick(r)) return (trap || near(20, 45, 4, (o) => o === prey)) && clear(speed * 2.4, true);
+      if (infected?.sick(r)) return (trap || near(20, 45, 4, (o) => o === prey)) && clear(speed * (move === 'glide' ? 3.6 : 2.4), true);
       if (infected && near(-13 * hop, -1, 4) && clear(speed * (move === 'glide' ? 3.6 : 2.4), true)) return true;
       return (trap || near(4, move === 'glide' ? 34 : 16, 3)) && clear(speed * (move === 'glide' ? 3.6 : 2.4), true);
     }
