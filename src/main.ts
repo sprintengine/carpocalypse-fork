@@ -1955,6 +1955,7 @@ function frame(now: number): void {
   // The rules move in steps, and the picture shows what lies between the last two of them, as it does for the vehicles.
   // The vehicles of the landing page are not in the garage, and neither are their lights.
   stage.timed(race ? race.time - DT * (1 - acc / DT) : 0, camera.position, menu.group.visible ? null : race);
+  for (const hit of stage.cows?.splice(0) ?? []) sound.cow(Math.max(0, 1 - camera.position.distanceTo(hit as unknown as THREE.Vector3) / 90) ** 2);
   stage.tick(clockT, seen, camera);
   soften(menu.group.visible || !!podium);
   sun.at(focus);

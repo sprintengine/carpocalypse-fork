@@ -5,6 +5,7 @@ import { carnival } from './maps/carnival';
 import { cauldron } from './maps/cauldron';
 import { jungle } from './maps/jungle';
 import type { MapData } from './maps/map';
+import { killard } from './maps/killard';
 import { runaway } from './maps/runaway';
 import { snowpark } from './maps/snowpark';
 import { stormcoast } from './maps/stormcoast';
@@ -49,6 +50,12 @@ const PLACES = new Map<MapData, Place[]>([
     { kind: 'boulder', x: 812, z: 139, from: -50, run: 40, gone: 26 },
     { kind: 'boulder', x: -55, z: -176, from: -56, run: 40, gone: 26 },
     { kind: 'boulder', x: 869, z: -31, from: -44, run: 40, gone: 26 },
+  ]],
+  // Boulders that the ice left in the clay: on the shore of the island, on the rocks across the sound, and on the way over the headland.
+  [killard, [
+    { kind: 'boulder', x: -287, z: 914, from: 40, run: 40, gone: 26 },
+    { kind: 'boulder', x: -700, z: 724, from: -40, run: 40, gone: 26 },
+    { kind: 'boulder', x: -30, z: -480, from: 40, run: 40, gone: 26 },
   ]],
   [carnival, [{ kind: 'wheel' }]],
   [runaway, [{ kind: 'train' }]],
