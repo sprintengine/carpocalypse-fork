@@ -83,6 +83,8 @@ export class Effects {
   /** The picture on the button, and whether a disaster comes down on this player. */
   private sign = '';
   private doomed = false;
+  /** This player has flown into the hole behind the finish. */
+  private holed = false;
   private preyIn = 0;
   private warnIn = 0;
   private readonly spot = new THREE.Vector3();
@@ -287,6 +289,8 @@ export class Effects {
   private plunged(dt: number, on: Playing): void {
     const { race, actors, mine, stage: { fx } } = on;
     if (!race.cliff) return;
+    if (race.racers[mine]?.plunge?.holed && !this.holed) { this.shout(TEXT.events.hole); this.sound.go(); }
+    this.holed = !!race.racers[mine]?.plunge?.holed;
     for (const r of race.racers) {
       if (!r.plunge?.burns || r.gone) {
         this.burns.delete(r.id);

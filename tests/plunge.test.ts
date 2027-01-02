@@ -32,8 +32,9 @@ function bring(race: Race, r: Racer, before: number, speed: number, lane = 0): v
 test('only the maps that go one way end at a cliff, and the road that people race on stays the same', () => {
   for (const id of ALL_IDS) {
     const track = trackOf(id);
-    expect(!!track.chasm, id).toBe(ENDS.includes(id));
-    if (!track.chasm) continue;
+    expect(!!track.chasm, id).toBe(ENDS.includes(id) || id === 'killard');
+    // Killard Point has a hole of its own in place of the cliff.
+    if (!track.chasm || track.chasm.hole) continue;
     expect(track.round, id).toBe(false);
     const line = track.placeOf(track.distance(1));
     for (const route of track.routes) for (const p of route.samples) {

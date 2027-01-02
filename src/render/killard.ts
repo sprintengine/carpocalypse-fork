@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { shoreRocks } from '../sim/maps/killard';
 import { SHAPES, type Ridge } from '../sim/maps/killard/rocks';
-import { ANGUS, BOUNDS, cover, HOUSES, LANES, offPad, PAD, STATION } from '../sim/maps/killard/survey';
+import { ANGUS, BOUNDS, cover, HOME, HOUSES, LANES, offPad, PAD, PALMS, STATION, WALL } from '../sim/maps/killard/survey';
 import { clamp, lerp, noise, rng } from '../sim/noise';
 import type { Race } from '../sim/race';
 import { WATER_Y, type Sample, type Track } from '../sim/track';
@@ -435,6 +435,115 @@ function soup(pos: number[], colour: (i: number) => THREE.Color): THREE.BufferGe
   return geo;
 }
 
+/** The white house on the Killard road, as it really looks: roughcast walls, a slate roof with red edges, a porch of its own, palms in the garden and a wall of grey stones. */
+function home(track: Track): THREE.Group {
+  const k = new Kit();
+  const [l, w] = HOME.half;
+  const { eaves, ridge } = HOME;
+  const r = rng(19);
+  const [white, slate, terra, brick, black, glass, wood] = ['#f1eee6', '#474c55', '#b4603f', '#9a4a34', '#1d1f21', '#26323a', '#a8642c'];
+  const y0 = track.heightAt(HOME.x, HOME.z);
+  const down = (x: number, z: number): number => track.heightAt(HOME.x + x, HOME.z + z) - y0;
+  const turn = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Matrix4 => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
+  /** A house with two gables, whose ridge lies along X when it is not turned. */
+  const gabled = (half: number, wide: number, low: number, top: number): THREE.BufferGeometry => {
+    const s = new THREE.Shape([[-wide, -1.4], [wide, -1.4], [wide, low], [0, top], [-wide, low]].map(([a, b]) => new THREE.Vector2(a, b)));
+    return new THREE.ExtrudeGeometry(s, { depth: half * 2, bevelEnabled: false }).translate(0, 0, -half).rotateY(Math.PI / 2);
+  };
+  /** Both sides of a roof, in rows of slates, with a red edge over each gable. */
+  const roof = (half: number, wide: number, low: number, top: number, put: THREE.Matrix4): void => {
+    const pitch = Math.atan2(top - low, wide);
+    const long = Math.hypot(top - low, wide) + 0.35;
+    const rows = Math.round(long / 0.34);
+    for (const s of [-1, 1]) for (let i = 0; i < rows; i++) {
+      const at = (i + 0.5) / rows * long;
+      const m = (len: number, x: number, thick: number, lift: number, deep: number): THREE.Matrix4 => put.clone().multiply(turn(x, top + 0.1 - at * Math.sin(pitch) + lift, s * at * Math.cos(pitch), s * (pitch - 0.05))).multiply(new THREE.Matrix4().makeScale(len, thick, deep));
+      const tone = new THREE.Color(slate).multiplyScalar(0.88 + r() * 0.24).getStyle();
+      k.add(new THREE.BoxGeometry(1, 1, 1), tone, 'matte', m(half * 2 + 0.36, 0, 0.07, 0, long / rows + 0.05));
+      for (const e of [-1, 1]) k.add(new THREE.BoxGeometry(1, 1, 1), terra, 'matte', m(0.2, e * (half + 0.2), 0.16, 0.02, long / rows + 0.05));
+    }
+    k.add(new THREE.BoxGeometry(half * 2 + 0.5, 0.14, 0.3), terra, 'matte', put.clone().multiply(turn(0, top + 0.17, 0)));
+  };
+  k.add(gabled(l, w, eaves, ridge), white, 'matte');
+  roof(l, w, eaves, ridge, new THREE.Matrix4());
+  k.box([l * 2 + 0.06, 0.5, w * 2 + 0.06], [0, 0.05, 0], '#a9a59b');
+  // Gutters and pipes are black.
+  for (const s of [-1, 1]) { k.box([l * 2 + 0.3, 0.13, 0.15], [0, eaves - 0.16, s * (w + 0.3)], black); for (const e of [-1, 1]) k.cyl(0.05, eaves, [e * (l - 0.2), eaves / 2, s * (w + 0.1)], black, 'matte', [0, 0, 0], 6); }
+  /** A window with a white frame, a bar and a sill. `side` is the wall that it is in: the road is at 'e'. */
+  const window = (side: 'e' | 'w' | 'n' | 's', along: number, y: number, wide: number, high: number): void => {
+    const [x, z, yaw] = { e: [l, along, Math.PI / 2], w: [-l, along, -Math.PI / 2], s: [along, w, 0], n: [along, -w, Math.PI] }[side];
+    const at = turn(x, y, z, 0, yaw);
+    const part = (size: XYZ, pos: XYZ, colour: string, finish: 'matte' | 'glass' = 'matte'): void => void k.add(new THREE.BoxGeometry(...size), colour, finish, at.clone().multiply(turn(...pos)));
+    part([wide + 0.2, high + 0.2, 0.08], [0, 0, 0.02], '#fbfaf6');
+    part([wide, high, 0.06], [0, 0, 0.05], glass, 'glass');
+    part([0.06, high, 0.05], [0, 0, 0.08], '#fbfaf6'); part([wide, 0.06, 0.05], [0, high * 0.16, 0.08], '#fbfaf6');
+    part([wide + 0.4, 0.1, 0.22], [0, -high / 2 - 0.12, 0.08], '#c9c5ba');
+  };
+  // The gable towards the road: one window upstairs on the left, and one below.
+  window('e', 0.75, 4.25, 1.05, 1.15); window('e', -0.7, 1.55, 1.5, 1.25);
+  window('s', -0.6, 1.6, 0.7, 0.9); window('s', -3.4, 1.55, 1.3, 1.2);
+  for (const x of [-4, -0.5, 3.4]) window('n', x, 1.55, 1.3, 1.2);
+  window('w', 0, 4.2, 1, 1.1); window('w', -1, 1.55, 1.3, 1.2);
+  // The porch stands on the south side, near the road.
+  const porch = turn(3.2, 0, w + 0.9, 0, Math.PI / 2);
+  k.add(gabled(1.15, 1.25, 2.15, 3.2), white, 'matte', porch);
+  roof(1.15, 1.25, 2.15, 3.2, porch);
+  k.box([1.02, 1.98, 0.1], [3.2, 1.05, w + 2.06], '#fbfaf6').box([0.86, 1.9, 0.14], [3.2, 1.02, w + 2.07], wood).box([0.4, 0.5, 0.16], [3.2, 1.5, w + 2.08], glass, 'glass').box([1.5, 0.16, 0.7], [3.2, 0.06, w + 2.4], '#a9a59b');
+  // The chimney of red brick with two pots, and an aerial on it.
+  const c = l - 0.75;
+  for (let i = 0; i < 9; i++) k.box([0.72, 0.2, 1.25], [c, ridge - 0.5 + i * 0.21, 0], i % 2 ? brick : '#a8553c', 'matte', [0, 0, 0], 0);
+  k.box([0.9, 0.16, 1.43], [c, ridge + 1.4, 0], '#8b4431');
+  for (const z of [-0.32, 0.32]) k.cyl(0.17, 0.55, [c, ridge + 1.75, z], '#c27a4e', 'matte', [0, 0, 0], 10, 0.13);
+  k.cyl(0.03, 2.3, [c - 0.45, ridge + 1.9, 0.4], '#c9ccce', 'matte', [0, 0, 0], 5).box([1.5, 0.03, 0.03], [c - 0.45, ridge + 3, 0.4], '#c9ccce');
+  for (let i = 0; i < 6; i++) k.box([0.03, 0.03, 0.9 - i * 0.07], [c - 1.1 + i * 0.25, ridge + 3, 0.4], '#c9ccce');
+  // The wall: stones of every size with flat ones on top, and gateposts with pointed caps.
+  const wx = WALL.x - HOME.x;
+  const grey = ['#8d8b84', '#9b988f', '#7c7a74', '#a5a199', '#86827a'];
+  for (const [from, to] of WALL.runs) for (let z = from - HOME.z; z < to - HOME.z; z += 0.62) {
+    const y = down(wx, z);
+    for (let i = 0; i < 4; i++) k.box([0.42 + r() * 0.1, 0.29, 0.5 + r() * 0.2], [wx, y + 0.02 + i * 0.27, z + (i % 2) * 0.3], grey[Math.floor(r() * 5)], 'matte', [0, (r() - 0.5) * 0.12, 0], 0.05);
+    k.box([0.62, 0.1, 0.64], [wx, y + 1.14, z + 0.15], grey[Math.floor(r() * 5)], 'matte', [0, 0, 0], 0.02);
+  }
+  const post = (z: number, high: number, wide: number): void => { const y = down(wx, z); k.box([wide, high, wide], [wx, y + high / 2, z], '#a29e94', 'matte', [0, 0, 0], 0.03).box([wide + 0.14, 0.1, wide + 0.14], [wx, y + high, z], '#b3afa4'); k.add(new THREE.ConeGeometry(wide * 0.78, 0.34, 4).rotateY(Math.PI / 4), '#b3afa4', 'matte', turn(wx, y + high + 0.22, z)); };
+  const gate = (from: number, to: number, colour: string, high: number): void => {
+    const y = down(wx, (from + to) / 2);
+    for (const h of [0.2, high * 0.5, high]) k.box([0.05, 0.05, to - from], [wx, y + h, (from + to) / 2], colour);
+    for (let z = from + 0.1; z < to; z += high > 1.1 ? 0.9 : 0.14) k.box([0.03, high - 0.1, 0.03], [wx, y + high / 2 + 0.1, z], colour, 'matte', [0, 0, 0], 0);
+  };
+  const g = (z: number): number => z - HOME.z;
+  // The big gate is at the north end, and the small one leads to the porch.
+  post(g(-981.5), 1.7, 0.6); post(g(-977), 1.7, 0.6); gate(g(-981.2), g(-977.3), '#7f8a86', 1.2);
+  post(g(-957), 1.45, 0.45); post(g(-955.4), 1.45, 0.45); gate(g(-956.8), g(-955.6), '#22262a', 1.05);
+  // What is left of the wall where everybody flies through it.
+  for (let i = 0; i < 46; i++) { const [x, z] = [wx - 1 + (r() - 0.5) * 5, g(-954.6) + r() * 15]; k.box([0.3 + r() * 0.3, 0.2 + r() * 0.15, 0.3 + r() * 0.35], [x, down(x, z) + 0.06, z], grey[Math.floor(r() * 5)], 'matte', [r(), r() * 3, r()], 0.05); }
+  // A pole with wires on the verge, a caravan behind the house, and the path to the door.
+  for (const z of [g(-994), g(-912)]) { const y = down(wx + 2.2, z); k.cyl(0.13, 9, [wx + 2.2, y + 4.3, z], '#5b4936', 'matte', [0, 0, 0], 8, 0.1).box([1.5, 0.1, 0.1], [wx + 2.2, y + 8.3, z], '#5b4936'); }
+  for (const s of [-0.6, 0, 0.6]) k.add(new THREE.CylinderGeometry(0.018, 0.018, 82, 4).rotateX(Math.PI / 2), black, 'matte', turn(wx + 2.2 + s, (down(wx + 2.2, g(-994)) + down(wx + 2.2, g(-912))) / 2 + 8.3, g(-953)));
+  const cy = down(-3, -9.5);
+  k.box([5, 1.75, 2.1], [-3, cy + 1.45, -9.5], '#ece9df', 'matte', [0, 0, 0], 0.25).box([5.02, 0.22, 2.12], [-3, cy + 1.05, -9.5], '#6f8f9f').box([3.2, 0.6, 2.14], [-3.2, cy + 1.75, -9.5], glass, 'glass');
+  for (const z of [-10.5, -8.5]) k.add(new THREE.CylinderGeometry(0.33, 0.33, 0.2, 14).rotateX(Math.PI / 2), black, 'matte', turn(-3, cy + 0.33, z));
+  // Cabbage palms: a few bare stems, each with a ball of long stiff leaves.
+  const leaf = ['#5d7a35', '#6f8c3f', '#4c682d', '#87994f'];
+  for (const [px, pz, high] of PALMS) {
+    const [x, z] = [px - HOME.x, pz - HOME.z];
+    const y = down(x, z);
+    for (let n = 0; n < 2 + Math.floor(r() * 2); n++) {
+      const [a, lean, h] = [r() * 6.28, 0.25 + r() * 0.7, high * (0.72 + r() * 0.34)];
+      const top = new THREE.Vector3(x + Math.cos(a) * lean, y + h, z + Math.sin(a) * lean);
+      const foot = new THREE.Vector3(x, y - 0.2, z);
+      k.add(new THREE.CylinderGeometry(0.1, 0.15, top.distanceTo(foot), 7), '#7d7060', 'matte', new THREE.Matrix4().compose(foot.clone().add(top).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(foot).normalize()), new THREE.Vector3(1, 1, 1)));
+      for (let i = 0; i < 64; i++) {
+        const [b, up] = [i * 2.39996, 1.25 - (i / 64) * 2];
+        const way = new THREE.Vector3(Math.cos(b) * Math.cos(up), Math.sin(up), Math.sin(b) * Math.cos(up));
+        k.add(new THREE.ConeGeometry(0.055, 1, 3).translate(0, 0.5, 0), leaf[i % 4], 'matte', new THREE.Matrix4().compose(top, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way), new THREE.Vector3(1, 1.15 + r() * 0.35, 0.5)));
+      }
+    }
+  }
+  const out = k.build();
+  out.position.set(HOME.x, y0, HOME.z);
+  return out;
+}
+
 /** The houses of Ballyhornan and the farms along the road, where they really stand: white or grey walls, slate roofs, chimneys and windows. */
 function houses(track: Track, free: (x: number, z: number, r: number) => boolean): THREE.Mesh[] {
   const out = new Patches();
@@ -676,7 +785,7 @@ export function killardThings(track: Track, ground: THREE.Texture, phone: boolea
   }
   const cows = new Cows(track, places, phone);
   return {
-    add: [sea(track, ground, phone), beyond(track), lighthouse(), station.group, ...houses(track, free), ...bounds(track, free, phone, clock), ...shoreline(phone), ...lanes(track), cows.group, coastLines(track, { ways: '', edges: false, middle: '#eceae2', on: (p) => (p.mix?.[0] ?? 0) > 0.8 })],
+    add: [sea(track, ground, phone), beyond(track), lighthouse(), station.group, ...houses(track, free), home(track), ...bounds(track, free, phone, clock), ...shoreline(phone), ...lanes(track), cows.group, coastLines(track, { ways: '', edges: false, middle: '#eceae2', on: (p) => (p.mix?.[0] ?? 0) > 0.8 })],
     cows, tick: station.tick,
     timed: (time, eye, race, fx) => cows.tick(time, eye, race, fx, localStorage.getItem('blood') !== 'off'),
   };

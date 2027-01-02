@@ -11,9 +11,9 @@ import type { Gap, Ground, MapData, P, Way } from './map';
  */
 const GROUND = 6;
 /** The ground is drawn in tiles, so both have to be multiples of `COARSE` in `src/render/snow.ts`. */
-const HALF: [number, number] = [230, 850];
+const HALF: [number, number] = [230, 860];
 /** Where the flat ground ends in the north and in the south. */
-const [NORTH, SOUTH] = [-770, 324];
+const [NORTH, SOUTH] = [-854, 324];
 /** Every road runs along X, from here to the same distance on the other side. */
 export const REACH = 198;
 const LONG = REACH * 2;
@@ -85,6 +85,10 @@ export const JUMPS: Jump[] = [
   { name: 'Runaway Train first step', z: -698, more: {}, gap: { d: 230, length: 8, ramp: 10, rise: 0.4, slope: 1.6, sharp: true }, path: [[0, 0], [125, 28], [214, 28], [230, 26.5], [238, 22], [256, 19], [264, 14.5], [336, 0]], from: 130, half: 6.5 },
   { name: 'Runaway Train second step', z: -726, more: {}, gap: { d: 230, length: 8, ramp: 10, rise: 0.4, slope: 1.6, sharp: true }, path: [[0, 0], [125, 28], [170, 27], [206, 23.6], [214, 22], [230, 19], [238, 13.9], [310, 0]], from: 130, half: 6.5 },
   { name: 'Runaway Train mine', z: -754, more: {}, gap: { d: 230, length: 9, ramp: 10, rise: 0.8, slope: 1.6, sharp: true }, path: [[0, 0], [164, 0], [216, 7], [230, 7], [239, 2.5], [304, 1], [330, 0]], from: 130, half: 5.5 },
+  // Killard Point: three cracks in the road on the cliff, five leaps down to a lower road, and the one over the roof of the white house.
+  { name: 'Killard cliff road', z: -782, more: {}, gap: { d: 150, length: 30, ramp: 20, rise: 3, deep: 20 } },
+  { name: 'Killard drop', z: -810, more: {}, gap: { d: 230, length: 24, ramp: 18, rise: 2.2, deep: 9 }, path: [[0, 0], [125, 14.8], [230, 14.8], [254, 4.8], [274, 0.4], [284, 0]], from: 130 },
+  { name: 'Killard roof', z: -838, more: { strips: [-3, 3].map((lane) => ({ d: 186, lane, top: 1.35 })) }, gap: { d: 230, length: 52, ramp: 22, rise: 3.6, deep: 0 }, path: [[0, 0], [125, 7], [230, 7], [280, 4], [300, 1.8], [318, 0]], from: 130 },
 ];
 /** The run-up of a jump starts here. */
 export const RUN_UP = -REACH + 8;
