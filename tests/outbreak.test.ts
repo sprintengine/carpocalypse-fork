@@ -1,8 +1,10 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { Room } from '../src/net/room';
 import { address, readNews, writeNews, type Ask, type Tell } from '../src/net/wire';
+import { SHIFT, shifts } from '../src/sim/cranes';
 import { gapOf, Infected, OUTBREAK, pointsOf } from '../src/sim/infected';
 import { mapAfter, trackOf, type MapId, type Mode } from '../src/sim/maps';
+import { GROUND } from '../src/sim/maps/harbour';
 import { DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import { HOME, racing, type Friend, type Network, type Quality } from './network';
 
@@ -261,4 +263,27 @@ test('an open match in which nobody drives gets through a match, and goes on to 
   expect(told.filter((m) => m.t === 'start').map((m) => [m.map, m.mode])).toEqual([['frost', 'infected'], [mapAfter('frost', 'infected'), 'infected']]);
   expect(race()!.infected).not.toBeNull();
   room.close();
+});
+
+test('the containers of the harbour are at the same place for everybody, and whoever is under one is thrown off on every page', () => {
+  const { net, friends } = racing([HOME, HOME], 'harbour', undefined, 'infected');
+  for (const f of friends) f.quality = FAR;
+  const server = roomOf(net)['race']!;
+  const cranes = server.dock!.cranes;
+  const load = cranes.loads.findIndex((l) => shifts(cranes, l, 0));
+  const to = cranes.loads[load].slots[1];
+  // The first friend waits where a container comes down.
+  const me = friends[0].race!.racers[friends[0].you];
+  friends[0].thumbs = (r) => void Object.assign(r.controls, { throttle: 0, brake: 0, steer: 0 });
+  let [apart, thrown] = [0, 0];
+  while (server.time < SHIFT.every + 1) {
+    if (server.time > SHIFT.every - 4 && server.time < SHIFT.every - 1.5) me.vehicle.place({ x: to.x, y: GROUND + 0.6, z: to.z }, to.turned ? Math.PI / 2 : 0, 0);
+    net.run(0.1);
+    // The clocks of the pages need a few seconds to find each other.
+    if (server.time > 8) for (const f of friends) for (const [i, at] of f.race!.dock!.now.entries()) apart = Math.max(apart, Math.hypot(at.x - server.dock!.now[i].x, at.y - server.dock!.now[i].y, at.z - server.dock!.now[i].z));
+    if (friends.every((f) => f.race!.racers[me.id].ragdoll)) thrown++;
+  }
+  // At its fastest a container moves 20 metres in a second.
+  expect(apart).toBeLessThan(5);
+  expect(thrown).toBeGreaterThan(3);
 });

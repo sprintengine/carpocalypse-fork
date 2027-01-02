@@ -66,6 +66,12 @@ roads where popcorn lies deep. The main roads are those whose names begin with `
 The bumpers are also `posts` of their way, so that bots pass them, and `scatter` puts something solid there.
 `carnival.ts` has all of this, `carnivaltents.ts` lists what stands on its lawns, and `carnivalroute.ts` how high the coaster is.
 
+## Cranes
+
+An arena can have `cranes`, which move containers about. Each of the `loads` belongs to a crane and has one slot for every step, and after the last step the first one follows. Where a container stays, its slot is the same twice in a row.
+A crane can only carry one container in a step. The `contest` picks the ways that are open at any time by itself, and a starting spot is never in a slot. Every place has to be open to everybody in all steps, and `tests/harbour.test.ts` checks that.
+Who may stand on things is part of it: on an arena with cranes, whoever is more than 2.4 metres above the ground for a while is put back.
+
 ## A train
 
 `rail` gives a road map a railway: where its main road crosses the rails, and the stretches where coal lies deep. The rails themselves, and the train on them, are in `runawayroute.ts` and `../railway.ts`.

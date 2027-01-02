@@ -1,5 +1,7 @@
 import type * as THREE from 'three';
 import { Pointers } from './pointers';
+import type { Kind } from './sim/arena';
+import { BOX } from './sim/cranes';
 import type { Race } from './sim/race';
 
 export const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
@@ -108,13 +110,16 @@ export abstract class ArenaHud {
     const hot = { open: '#7d655b', ramp: '#e8d8b0', lava: '#ff6a1c', gap: '#ff6a1c', flood: '#c78a5a', bridge: '#e8d8b0', cave: '#4d3d38', ice: '', wall: '' };
     const cold = { ...hot, open: '#a9bccf', ramp: '#c9804e', lava: '#12395a', gap: '#12395a', cave: '#3f9fc4', ice: '#6cc3dc' };
     const { arena, nav } = this.race.contest!;
+    // What the cranes move is drawn in every frame, so it is left out here.
+    const kindAt = (x: number, z: number): Kind => (arena.cranes ? arena.kind(x, z) : nav.kindAt(x, z));
     const sand = { ...hot, open: '#d6ab6c', ramp: '#8a5a34' };
     // Nothing burns there, so the hole under a jump is only dark.
     const red = { ...sand, open: '#d98a52', ramp: '#f0cd9a', gap: '#5e2f1e' };
-    const colours = !arena.look ? hot : arena.look === 'ice' ? cold : arena.look === 'gulch' ? red : sand;
+    const dock = { ...hot, open: '#6f7768', ramp: '#e0a326', lava: '#123a33' };
+    const colours = arena.look === 'harbour' ? dock : !arena.look ? hot : arena.look === 'ice' ? cold : arena.look === 'gulch' ? red : sand;
     for (let i = 0; i < e.width; i += 2) {
       for (let j = 0; j < e.height; j += 2) {
-        const colour = colours[nav.kindAt((i / e.width - 0.5) * 2 * halfX, (j / e.height - 0.5) * 2 * halfZ)];
+        const colour = colours[kindAt((i / e.width - 0.5) * 2 * halfX, (j / e.height - 0.5) * 2 * halfZ)];
         if (!colour) continue;
         pen.fillStyle = colour;
         pen.fillRect(i, j, 2, 2);
@@ -132,7 +137,22 @@ export abstract class ArenaHud {
     pen.globalAlpha = 0.8;
     pen.drawImage(this.field, left, top);
     pen.globalAlpha = 1;
-    return { x: (p) => left + width / 2 + (p.x / halfX) * (width / 2), y: (p) => top + height / 2 + (p.z / halfX) * (width / 2) };
+    const size = width / 2 / halfX;
+    const [x, y] = [(p: { x: number }): number => left + width / 2 + p.x * size, (p: { z: number }): number => top + height / 2 + p.z * size];
+    for (const box of this.race.dock?.now ?? []) {
+      const put = (at: { x: number; z: number; yaw: number }, colour: string): void => {
+        pen.save();
+        pen.translate(x(at), y(at));
+        pen.rotate(-at.yaw);
+        pen.fillStyle = colour;
+        pen.fillRect(-BOX.long * size, -1.5, BOX.long * 2 * size, 3);
+        pen.restore();
+      };
+      // Red is where it will come down.
+      if (box.warns) put({ ...box.to, yaw: box.to.turned ? Math.PI / 2 : 0 }, '#ff3b1c');
+      put(box, '#ffd21f');
+    }
+    return { x, y };
   }
 
   /** How far to the side an arrow can go, where 1 is the edge of the screen. */
