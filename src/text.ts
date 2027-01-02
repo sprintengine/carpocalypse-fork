@@ -276,6 +276,8 @@ export const TEXT = {
     /** Whoever is ready wants to know who is not. */
     waiting: (names: string[]) => (names.length > 2 ? `Waiting for ${names.length} slowpokes` : `Waiting for ${names.join(' and ')}`),
     timeUp: 'Time is up! Hit Ready',
+    /** Starts while somebody is not ready. */
+    anyway: 'Start without them',
     youKeep: 'They are all waiting for you!',
     youAnd: (names: string[]) => `Waiting for you and ${names.length > 1 ? `${names.length} slowpokes` : names[0]}`,
     jumpIn: 'Jump in',

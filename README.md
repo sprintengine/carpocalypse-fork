@@ -44,7 +44,7 @@ When friends with your code are in a race already, Jump in takes over the vehicl
 done 70 percent of the way. Leave match brings the party back to a room of its own, and somebody alone to the landing page.
 
 The room of a party has no clock. Everybody presses Ready there, a green tick shows who has, and the race starts five seconds after the last one. Until then anybody can take it back.
-Before the first race a clock of 30 seconds, from the first one who is ready, tells people to hurry. When it is over nothing starts, and the room goes on waiting. After a race the next one starts by itself, as long as nobody is changing something.
+Before the first race a clock of 30 seconds, from the first one who is ready, tells people to hurry. When it is over nothing starts by itself, but whoever is ready can press Start without them. Then a bot drives for everybody who is not ready, until they jump in. After a race the next one starts by itself, as long as nobody is changing something.
 The room waits for whoever comes late, and for somebody whose connection was lost, but only for 20 seconds. Whoever is alone starts at once. The card of the game opens the fights and the rules of the party,
 which anybody in it can change between two races: up to ten games, which the party plays in their order, over and over, and how hard the bots play. Whoever goes there or to the garage is not ready any more.
 A party keeps all of this when it comes back from an open match.
