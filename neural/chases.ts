@@ -13,15 +13,17 @@ const other: Side = side === 'hunting' ? 'hunted' : 'hunting';
 const keysOf = (s: Side): Habit[] => [...DRIVING, ...PLAYING[s]];
 const read = (s: Side): Record<string, number[]> => JSON.parse(readFileSync(`${folder}/${s}.json`, 'utf8'));
 const middle = { [side]: read(side), [other]: read(other) } as Record<Side, Record<string, number[]>>;
-const maps = ['ember', 'frost', 'gulch', 'dunes'] as MapId[];
+const maps = ['ember', 'frost', 'gulch', 'dunes', 'harbour'] as MapId[];
 const rand = rng(+first);
 const normal = (): number => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
 const made = (s: Side, x: number[]): Habits => habits(Object.fromEntries(keysOf(s).map((key, i) => [key, Math.exp(x[i])])));
 await initPhysics();
+// The first twelve bots have no Juggernaut and few of some others, so those take the places of people.
 const end = Date.now() + +minutes * 60_000;
 for (let k = 0; Date.now() < end; k++) {
   const map = maps[(k + +first) % maps.length];
-  const race = new Race(trackOf(map), [], Math.floor(rand() * 1e6), undefined, undefined, (process.env.LEVEL ?? 'carnage') as Bite, 'infected');
+  const race = new Race(trackOf(map), ['tanker', 'tanker', 'bike', 'truck'], Math.floor(rand() * 1e6), undefined, undefined, (process.env.LEVEL ?? 'carnage') as Bite, 'infected');
+  for (const r of race.racers) r.bot = true;
   const infected = race.infected!;
   const herd = (race as unknown as { pilot: Herd }).pilot;
   herd.prey = 'carnage';
