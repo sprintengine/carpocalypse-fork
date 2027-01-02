@@ -1,6 +1,9 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Cranes } from './cranes';
 
+/** Whether what lies deep down in an arena is water. To the rules it is the same as lava. */
+export const isWet = (arena: Arena | undefined): boolean => arena?.look === 'ice' || arena?.look === 'harbour';
+
 /** What stands or lies at a place of an arena, for bots that look for a way. `flood` is a path that lava covers now and then. */
 export type Kind = 'open' | 'lava' | 'wall' | 'bridge' | 'cave' | 'flood' | 'gap' | 'ramp' | 'ice';
 

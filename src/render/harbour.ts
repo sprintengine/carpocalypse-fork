@@ -234,9 +234,14 @@ export function harbourSea(): THREE.Mesh[] {
         float wall = min(abs(p.y - ${n(EDGE.quay + 0.6)}), abs(abs(p.y - ${n(SHIP.z)}) - ${n(SHIP.half + 0.6)}) + step(${n(SHIP.to)}, p.x) * 50.0 + step(p.x, ${n(SHIP.from - 1)}) * 50.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34,0.38,0.24), smoothstep(1.5, 0.0, wall + (c.r - 0.5) * 2.2) * 0.6);`);
   };
-  const plane = (x: number, z0: number, z1: number, y: number): THREE.BufferGeometry => new THREE.PlaneGeometry(x * 2, z1 - z0, 24, 12).rotateX(-Math.PI / 2).translate(0, y, (z0 + z1) / 2);
+  const plane = (x0: number, x1: number, z0: number, z1: number, y: number): THREE.BufferGeometry => new THREE.PlaneGeometry(x1 - x0, z1 - z0, 24, 12).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2);
   const land = new THREE.MeshStandardMaterial({ color: '#4a4f42', roughness: 1 });
-  return [new THREE.Mesh(plane(1400, EDGE.quay - 2, 1400, SEA), mat), new THREE.Mesh(plane(1400, -1400, EDGE.quay - 1, GROUND - 0.5), land)];
+  // The land begins behind the walls, or it would fill the dry dock.
+  const [side, back] = [EDGE.x + 2, EDGE.north - 2];
+  return [
+    new THREE.Mesh(plane(-1400, 1400, EDGE.quay - 2, 1400, SEA), mat),
+    ...[[-1400, -side, EDGE.quay - 1], [-side, side, back], [side, 1400, EDGE.quay - 1]].map(([x0, x1, z1]) => new THREE.Mesh(plane(x0, x1, -1400, z1, GROUND - 0.5), land)),
+  ];
 }
 
 /** How a container looks. `mark` is 0 for the usual ones, 1 for those that the cranes move, and 2 for the one with the plague. */

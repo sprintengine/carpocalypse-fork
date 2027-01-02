@@ -108,11 +108,11 @@ test('whoever stands under a container is thrown off and lands beside it, and a 
   const load = cranes.loads.find((l) => shifts(cranes, l, 0))!;
   const to = load.slots[1];
   const [lx, lz] = to.turned ? [0, 1] : [1, 0];
-  for (const n of KINDS.keys()) for (const side of [-0.7, 0.7]) {
+  for (const n of KINDS.keys()) for (const side of [-0.7, 0.7]) for (const along of [false, true]) {
     const race = still();
     const r = race.racers[n];
     race.time = SHIFT.every - SHIFT.moves + 1;
-    put(r, to.x + lz * side, to.z + lx * side, lz, lx, 0);
+    put(r, to.x + lz * side, to.z + lx * side, along ? lx : lz, along ? lz : lx, 0);
     const seen = new Set<string>();
     for (let t = 0; t < SHIFT.moves + 2; t += DT) {
       race.step();
@@ -125,6 +125,12 @@ test('whoever stands under a container is thrown off and lands beside it, and a 
     const [dx, dz] = [r.vehicle.pos.x - box.x, r.vehicle.pos.z - box.z];
     expect(Math.abs(dx * lz + dz * lx), `${KINDS[n]} at ${side}`).toBeGreaterThan(BOX.wide);
     expect(r.vehicle.pos.y).toBeLessThan(GROUND + 3);
+    // Their driver does not end up inside of it either.
+    for (const b of Object.values(r.ragdoll?.bodies ?? {})) {
+      const at = b.translation();
+      const [u, w] = [Math.abs((at.x - box.x) * lz + (at.z - box.z) * lx), Math.abs((at.x - box.x) * lx + (at.z - box.z) * lz)];
+      expect(u > BOX.wide || w > BOX.long || at.y > GROUND + BOX.high * 2, `driver of the ${KINDS[n]} at ${side}`).toBe(true);
+    }
     // Now they run into it, and do not get through.
     const s = Math.sign(side);
     put(r, to.x + lz * s * 14, to.z + lx * s * 14, -lz * s, -lx * s, 20);

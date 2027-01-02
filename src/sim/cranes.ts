@@ -1,6 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { smoothstep } from './noise';
 import type { Race, Racer } from './race';
+import type { Ragdoll } from './ragdoll';
 import { v3 } from './vec';
 import { G_WORLD } from './vehicle';
 
@@ -25,6 +26,8 @@ export const SHIFT = { every: 22, warn: 4, moves: 7 };
 const LIFT = { rises: 1.9, across: 2.7, up: 12.4 };
 /** Whoever is under a container when it comes down is thrown out to its side, this fast in m/s, by at most `step` metres at once. */
 const FLING = { out: 9, up: 6, step: 1.2 };
+/** About how far the limbs of a driver reach from the middle of each part. */
+const LIMB = 0.35;
 
 const same = (a: Slot, b: Slot): boolean => a.x === b.x && a.z === b.z;
 /** The step that it is, and how many seconds of it have gone. Before the start everything stands still. */
@@ -133,7 +136,30 @@ export class Dock {
   step(): void {
     for (const p of this.now) {
       if (p.goes === null || p.goes < 0.5) continue;
-      for (const r of this.race.racers) if (!r.remote && r.outAt === null) this.crush(r, p);
+      for (const r of this.race.racers) {
+        if (!r.remote && r.outAt === null) this.crush(r, p);
+        if (r.ragdoll) this.clear(r.ragdoll, p);
+      }
+    }
+  }
+
+  /** Pushes a driver who flies or lies there out to the side, or they would be stuck in the steel for good. Every computer does that for everybody, because drivers in the air are not sent. */
+  private clear({ bodies }: Ragdoll, p: Carried): void {
+    const [lx, lz] = [Math.cos(p.yaw), -Math.sin(p.yaw)];
+    const parts = Object.values(bodies);
+    const sideOf = (b: RAPIER.RigidBody): number => (b.translation().x - p.x) * -lz + (b.translation().z - p.z) * lx;
+    const n = Math.sign(sideOf(bodies.torso)) || 1;
+    let deep = 0;
+    for (const b of parts) {
+      const at = b.translation();
+      if (at.y + LIMB < p.y - BOX.high || at.y > p.y + BOX.high || Math.abs((at.x - p.x) * lx + (at.z - p.z) * lz) > BOX.long + LIMB) continue;
+      deep = Math.max(deep, BOX.wide + LIMB - sideOf(b) * n);
+    }
+    if (deep <= 0) return;
+    for (const b of parts) {
+      const at = b.translation();
+      b.setTranslation(v3(at.x - lz * n * deep, at.y, at.z + lx * n * deep), true);
+      b.setLinvel(v3(-lz * n * FLING.out * 0.7, FLING.up * 0.5, lx * n * FLING.out * 0.7), true);
     }
   }
 

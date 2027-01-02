@@ -1,3 +1,4 @@
+import { isWet } from './sim/arena';
 import * as THREE from 'three';
 import type { Sound } from './audio';
 import type { Chase } from './chase';
@@ -211,7 +212,7 @@ export class Effects {
   /** How near the camera is to lava, from 0 far away to 1 right above it. It looks around itself a few times a second. */
   lavaNear(dt: number, track: Track): number {
     const { camera } = this;
-    if (['ice', 'harbour'].includes(track.map.arena?.look ?? '')) return 0;
+    if (isWet(track.map.arena)) return 0;
     if (!track.map.lava || (this.lavaIn -= dt) > 0) return track.map.lava ? this.lavaHeard : 0;
     this.lavaIn = 0.15;
     let least = Infinity;
@@ -479,7 +480,7 @@ export class Effects {
     // Whoever watches the rest does not drive any more, so what happens to their vehicle is only one more thing on the road.
     const mine = on.after ? -1 : on.mine;
     // What lies in the crevasses of an arena in the snow is water, and so is the sea of a harbour.
-    if (e.type === 'lava' && ['ice', 'harbour'].includes(stage.track.map.arena?.look ?? '')) return this.handle({ ...e, type: 'splash' }, on);
+    if (e.type === 'lava' && isWet(stage.track.map.arena)) return this.handle({ ...e, type: 'splash' }, on);
     if (e.type === 'crane') return this.craned(e, on);
     if (e.type === 'flag') return this.flagged(e, on);
     if (e.type === 'pit') {
