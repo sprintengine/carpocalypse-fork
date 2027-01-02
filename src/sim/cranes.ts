@@ -22,7 +22,7 @@ export const BOX = { long: 6.1, high: 1.45, wide: 1.45 } as const;
 /** In every step, which takes `every` seconds, some containers move. Lights and a horn say so for `warn` seconds, and then it takes `moves` seconds, at the end of the step. */
 export const SHIFT = { every: 22, warn: 4, moves: 7 };
 /** How a container moves: up for so many seconds, across, and down for the rest. `up` is how high it goes. */
-const LIFT = { rises: 1.9, across: 2.7, up: 11.5 };
+const LIFT = { rises: 1.9, across: 2.7, up: 12.4 };
 /** Whoever is under a container when it comes down is thrown out to its side, this fast in m/s, by at most `step` metres at once. */
 const FLING = { out: 9, up: 6, step: 1.2 };
 
