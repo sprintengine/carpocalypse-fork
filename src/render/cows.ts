@@ -30,11 +30,14 @@ export class Cows {
   private readonly chunks: THREE.InstancedMesh[] = [];
   private readonly bits: Bit[] = [];
   private last = 0;
+  /** Nobody can make out a cow that is further away than this, in metres. */
+  private readonly far: number;
   /** Where somebody has just hit one, and how fast. Whoever makes the sound empties this. */
   readonly hits: { x: number; y: number; z: number; speed: number }[] = [];
 
   constructor(private readonly track: Track, places: [x: number, z: number][], phone: boolean) {
     const r = rng(77);
+    this.far = phone ? 170 : 280;
     this.cows = places.map(([x, z], i) => ({ x, z, home: [x, z], yaw: r() * 6.28, pace: 0, coat: r() < 0.5 ? 0 : Math.floor(r() * COATS), size: 0.98 + r() * 0.24, seed: i * 1.37 + r(), calm: 0, back: 0, grazes: r() < 0.6 }));
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
     for (let coat = 0; coat < COATS; coat++) for (const pose of POSES) {
@@ -71,7 +74,7 @@ export class Cows {
     }
   }
 
-  tick(time: number, race: Race | null, fx: Particles, blood: boolean): void {
+  tick(time: number, eye: { x: number; z: number }, race: Race | null, fx: Particles, blood: boolean): void {
     const { track } = this;
     // A new race begins at zero again, with all of its cows.
     if (time < this.last - 1) {
@@ -123,15 +126,15 @@ export class Cows {
       if (next > 2.3 && Math.abs(next - now) < 2.6) [c.x, c.z] = [nx, nz];
       else c.yaw += dt * 5;
     }
-    this.draw(time, dt, fx);
+    this.draw(time, dt, eye, fx);
   }
 
-  private draw(time: number, dt: number, fx: Particles): void {
+  private draw(time: number, dt: number, eye: { x: number; z: number }, fx: Particles): void {
     const { track } = this;
     for (const m of this.meshes.values()) m.count = 0;
     const [m, up, ahead, side] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     for (const c of this.cows) {
-      if (c.back) continue;
+      if (c.back || Math.hypot(c.x - eye.x, c.z - eye.z) > this.far) continue;
       const beat = time * 2.9 + c.seed;
       const runs = c.pace > 2.5;
       const pose: Pose = runs ? (beat % 1 < 0.5 ? 'run' : 'leap') : c.grazes === (noise(time * 0.05, c.seed * 3) > -0.15) ? 'graze' : 'stand';

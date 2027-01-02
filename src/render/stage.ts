@@ -268,7 +268,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
         turf?.tick(camera.position, t);
         tiles.tick(camera.position);
       },
-      timed: shore ? (time, eye) => shore.timed(time, eye, fx) : rides ? (time, eye, race) => rides.timed(time, race ?? null, eye, fx) : line ? (time, eye, race) => line.timed(time, race ?? null, eye, fx) : point ? (time, _, race) => point.timed(time, race ?? null, fx) : undefined, bump: rides?.bump, cows: point?.cows.hits,
+      timed: shore ? (time, eye) => shore.timed(time, eye, fx) : rides ? (time, eye, race) => rides.timed(time, race ?? null, eye, fx) : line ? (time, eye, race) => line.timed(time, race ?? null, eye, fx) : point ? (time, eye, race) => point.timed(time, eye, race ?? null, fx) : undefined, bump: rides?.bump, cows: point?.cows.hits,
     };
   }
   const air: Air = { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : winter ? WINTER[winter] : sand || yard || desert ? SAND : scrap ? SCRAP : coast ? COAST : fair ? CARNIVAL : rails ? RUNAWAY : shire ? KILLARD : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) };

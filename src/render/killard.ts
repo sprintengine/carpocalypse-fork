@@ -99,7 +99,7 @@ export function killardGround(track: Track): TileLook {
         if (pad > 0.0) {
           vec2 cell = q / 6.0, id = floor(cell), side = abs(fract(cell) - 0.5) * 6.0;
           float own = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), joint = smoothstep(2.90, 2.96, max(side.x, side.y));
-          float crack = (1.0 - smoothstep(0.0, 0.016, abs(fb(p * 0.55 + own * 9.0) - 0.5))) * step(0.62, own) * (1.0 - smoothstep(25.0, 90.0, length(vViewPosition)));
+          float crack = (1.0 - smoothstep(0.0, 0.016, abs(fb(p * 0.55 + own * 9.0) - 0.5))) * step(0.8, own) * (1.0 - smoothstep(25.0, 90.0, length(vViewPosition)));
           vec3 slab = mix(vec3(0.47,0.45,0.395), vec3(0.60,0.575,0.51), own * 0.5 + n1 * 0.5) * (0.90 + 0.20 * n2) * (1.0 + dRoad.w * 0.22);
           slab = mix(slab, vec3(0.34,0.33,0.30), smoothstep(0.56, 0.74, fb(p * 0.19 + 5.0)) * 0.6);
           slab = mix(slab, vec3(0.16,0.155,0.15), smoothstep(0.68, 0.76, fb(p * 0.42 + 11.0)) * 0.7);
@@ -441,6 +441,7 @@ function houses(track: Track, free: (x: number, z: number, r: number) => boolean
   const r = rng(21);
   const walls = ['#e8e4da', '#efece4', '#d9cfba', '#cfd0cc', '#e5d9c0', '#b9b2a4'].map((c) => new THREE.Color(c));
   const roofs = ['#4a4f57', '#565a60', '#3f444b', '#7a4a3c'].map((c) => new THREE.Color(c));
+  const footing = new THREE.Color('#5d5a53');
   const [glass, frame] = [new THREE.Color('#232b31'), new THREE.Color('#8b3d2e')];
   for (const h of HOUSES) {
     const size = Math.hypot(h.wide, h.long) / 2;
@@ -461,8 +462,12 @@ function houses(track: Track, free: (x: number, z: number, r: number) => boolean
     const wall = walls[Math.floor(r() * walls.length)];
     const roof = roofs[shed && r() < 0.5 ? 3 : Math.floor(r() * 3)];
     for (const s of [-1, 1]) {
-      quad(at(s * w, foot, s * l), at(s * w, foot, -s * l), at(s * w, high, -s * l), at(s * w, high, s * l), wall);
-      quad(at(-s * w, foot, s * l), at(s * w, foot, s * l), at(s * w, high, s * l), at(-s * w, high, s * l), wall);
+      // On a steep place it stands on a wall of stones.
+      const low = Math.max(foot, -0.9);
+      for (const [a, b, t] of low > foot ? [[low, high, wall], [foot, low, footing]] as const : [[foot, high, wall]] as const) {
+        quad(at(s * w, a, s * l), at(s * w, a, -s * l), at(s * w, b, -s * l), at(s * w, b, s * l), t);
+        quad(at(-s * w, a, s * l), at(s * w, a, s * l), at(s * w, b, s * l), at(-s * w, b, s * l), t);
+      }
       pos.push(...at(-s * w, high, s * l), ...at(s * w, high, s * l), ...at(0, ridge, s * l)); tints.push(wall);
       const [e, o] = [w + 0.35, l + 0.3];
       quad(at(s * e, high - 0.25, s * o), at(s * e, high - 0.25, -s * o), at(0, ridge + 0.14, -s * o), at(0, ridge + 0.14, s * o), roof);
@@ -651,7 +656,7 @@ function lanes(track: Track): THREE.Mesh[] {
 }
 
 /** Everything on the headland that is not a plant or a boulder. */
-export function killardThings(track: Track, ground: THREE.Texture, phone: boolean): { add: THREE.Object3D[]; cows: Cows; tick: (t: number) => void; timed: (time: number, race: Race | null, fx: Particles) => void } {
+export function killardThings(track: Track, ground: THREE.Texture, phone: boolean): { add: THREE.Object3D[]; cows: Cows; tick: (t: number) => void; timed: (time: number, eye: THREE.Vector3, race: Race | null, fx: Particles) => void } {
   /** Whether a place is clear of every road of the race by so many metres. */
   const free = (x: number, z: number, r: number): boolean => Math.abs(x) < track.world.halfX - 4 && Math.abs(z) < track.world.halfZ - 4 && track.edgeAt(x, z) > r;
   const station = radar(track);
@@ -673,7 +678,7 @@ export function killardThings(track: Track, ground: THREE.Texture, phone: boolea
   return {
     add: [sea(track, ground, phone), beyond(track), lighthouse(), station.group, ...houses(track, free), ...bounds(track, free, phone, clock), ...shoreline(phone), ...lanes(track), cows.group, coastLines(track, { ways: '', edges: false, middle: '#eceae2', on: (p) => (p.mix?.[0] ?? 0) > 0.8 })],
     cows, tick: station.tick,
-    timed: (time, race, fx) => cows.tick(time, race, fx, localStorage.getItem('blood') !== 'off'),
+    timed: (time, eye, race, fx) => cows.tick(time, eye, race, fx, localStorage.getItem('blood') !== 'off'),
   };
 }
 
