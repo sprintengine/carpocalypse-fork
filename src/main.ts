@@ -1529,7 +1529,7 @@ addEventListener('keydown', (e) => {
 /** Whether the results come up now by themselves. */
 function due(): boolean {
   // First they drive off the cliff at the end of the road, and see where their car comes to lie.
-  if (!paid && !skips && race!.cliff && race!.racers[mine].finishedAt !== null) {
+  if (!paid && !skips && !race!.closed && race!.cliff && race!.racers[mine].finishedAt !== null) {
     if (race!.falling(mine)) fellAt = race!.time;
     if (race!.time - fellAt < 1.5 * PACE) return false;
   }
