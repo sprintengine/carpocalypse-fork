@@ -7,11 +7,12 @@ import { mistakes } from './maps/check';
 
 const track = trackOf('killard');
 
-test('the roads of the headland have no mistakes in them', () => {
-  expect(mistakes(track)).toEqual([]);
+test.each(['killard', 'killardloop'] as const)('the roads of %s have no mistakes in them', (id) => {
+  expect(mistakes(trackOf(id))).toEqual([]);
 });
 
-test('no house, rock or bunker reaches into a road', () => {
+test.each(['killard', 'killardloop'] as const)('no house, rock or bunker reaches into a road of %s', (id) => {
+  const track = trackOf(id);
   const spots = track.routes.flatMap((r) => r.samples.filter((p) => p.solid).map((p) => ({ x: p.x, z: p.z, half: p.half, name: r.name })));
   for (const solid of track.map.solids!) {
     const corners = Array.from({ length: solid.length / 3 }, (_, i) => [solid[i * 3], solid[i * 3 + 2]]);

@@ -93,6 +93,8 @@ nearer when one of the `solids` is in its way. `jungle.ts` has all of this.
 `killard.ts` is Killard Point in County Down. `killard/land.json` has the real heights and what lies where, and `killard/things.json` the houses, the
 roads and the hedges. `killard/survey.ts` says where all of it comes from. The line of the road was drawn by hand on a map, and `road` turns its points into ways, with
 jumps, holes and boosts given by their place on that map. `drowns` gives back whoever falls into the sea. A `ford` is a stretch under 0.75 metres of water.
+`killardloop.ts` is laps round the nature reserve, on the same land. Both maps get their ways from `killard/draw.ts`, and the heights that a map gives its
+roads shape the land and the cliffs round them. `hole` is for a finish that flies into a hole in the map's own land.
 The cows are in `src/render/cows.ts`. They are only drawn, so they stop nobody.
 
 ## Roads that do no harm

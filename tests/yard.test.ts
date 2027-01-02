@@ -39,9 +39,9 @@ describe('the test yard', () => {
       if (!p.solid || next <= i + 1) return [];
       const at = (d: number): number => r.samples.reduce((a, b) => (Math.abs(b.d - d) < Math.abs(a.d - d) ? b : a)).y - p.y;
       const end = r.samples[next].d;
-      // How far the ground itself is away between the two edges.
+      // How far the ground itself is away between the two edges, seen from the line from one to the other.
       const q = r.samples[next];
-      const low = Array.from({ length: Math.round(end - p.d) }, (_, k) => k / (end - p.d)).filter((f) => t.heightAt(p.x + (q.x - p.x) * f, p.z + (q.z - p.z) * f) < Math.min(p.y, q.y) - 1.5);
+      const low = Array.from({ length: Math.round(end - p.d) }, (_, k) => k / (end - p.d)).filter((f) => t.heightAt(p.x + (q.x - p.x) * f, p.z + (q.z - p.z) * f) < p.y + (q.y - p.y) * f - 1.5);
       return [{ open: low.length, gap: end - p.d, lip: at(p.d - 8), near: at(p.d - 24), land: at(end), past: at(end + 20) }];
     }));
     const here = shapes(track);

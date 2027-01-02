@@ -119,7 +119,7 @@ export function drawn(nodes: Nodes): (plan: Plan) => Way {
       points.forEach((p, i) => {
         const f = far[i];
         const want = f <= lip ? top : top - (h.drop ?? 0) * Math.min(1, (f - lip) / h.long) - Math.max(0, f - edge) * (h.drop ? h.fall ?? 0.22 : 0);
-        p[2] = lerp(p[2], want, smoothstep(lip - 62, lip - 26, f) * (1 - smoothstep(edge + 22, edge + 66, f)));
+        p[2] = lerp(p[2], want, smoothstep(lip - 62, lip - 26, f) * (1 - smoothstep(Math.min(edge + 22, all - 30), Math.min(edge + 66, all - 3), f)));
       });
     }
     return {
