@@ -53,8 +53,6 @@ interface Actor {
   q0: THREE.Quaternion;
   q1: THREE.Quaternion;
   limbs: Record<Part, { p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Quaternion; q1: THREE.Quaternion }> | null;
-  /** Something else moves it now. */
-  lent: boolean;
   lean: number;
   /** What casts a shadow: the body first, then the wheels. */
   casters: { body: THREE.Object3D[]; wheels: THREE.Object3D[] };
@@ -155,7 +153,7 @@ export class Actors {
     };
     if (this.few) find(model.root, false);
     const a: Actor = {
-      kind, fitted: fittedTo(r), casters, model, under, seated, parts: null, torn: null, limbs: null, lent: false, lean: 0, thrown: false, hidden: false, blinks: false, flash: true, lost: 0, bare: 0, popped: 0,
+      kind, fitted: fittedTo(r), casters, model, under, seated, parts: null, torn: null, limbs: null, lean: 0, thrown: false, hidden: false, blinks: false, flash: true, lost: 0, bare: 0, popped: 0,
       p0: new THREE.Vector3(), p1: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(),
     };
     this.read(r, a);
@@ -167,17 +165,6 @@ export class Actors {
   /** The ghost of a rally, which is made of light. */
   private isGhost(r: Racer): boolean {
     return r === this.race.phantom?.racer;
-  }
-
-  /** Gives the vehicle of somebody to whoever moves it from now on, as it looks at this moment. */
-  lend(id: number): { model: VehicleModel; seated: THREE.Group | null } {
-    const a = this.list[id];
-    if (a.hidden) this.hide(null);
-    a.lent = true;
-    // What the race has bent stays like that. Nothing mends it any more.
-    this.crashes?.forget(id);
-    a.model.root.visible = true;
-    return a;
   }
 
   /** Takes the vehicle of somebody away, because they drive another one now. */
@@ -345,9 +332,7 @@ export class Actors {
       const a = this.list[i];
       const v = r.vehicle;
       if (r.gone) {
-        a.under.visible = false;
-        // Whoever has driven off the cliff behind the finish line is moved from there.
-        if (!a.lent) a.model.root.visible = false;
+        a.model.root.visible = a.under.visible = false;
         if (a.parts) for (const part of PARTS) a.parts[part].visible = false;
         return;
       }

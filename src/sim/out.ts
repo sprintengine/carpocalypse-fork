@@ -21,8 +21,6 @@ export class Outs {
   /** Runs after every physics step. */
   step(): void {
     for (const r of this.race.racers) {
-      // Whoever is through drives off the cliff. That happens outside of the race, where they are in nobody's way.
-      if (r.finishedAt !== null && !r.gone && this.race.plunges && this.race.leaps.has(r.id)) this.clear(r);
       if (r.outAt === null || r.gone) continue;
       const lies = this.race.time - r.outAt <= LIES;
       if (lies && !this.known.has(r.id)) this.fall(r);

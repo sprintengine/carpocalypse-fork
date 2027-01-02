@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
-import { along, BEACON, CAVES, from, funnel, GATE, HOUSES, LIGHTHOUSE, PIECE, SHED, shedAt, slabPoints, SLABS, spot, STACK, standing, VAULT, type Frame } from '../sim/maps/coastworks';
+import { along, BEACON, CAVES, from, funnel, GATE, HOUSES, LIGHTHOUSE, PIECE, slabPoints, SLABS, spot, STACK, standing, VAULT, type Frame } from '../sim/maps/coastworks';
 import { lerp, noise, rng, smoothstep } from '../sim/noise';
 import type { Prop } from '../sim/props';
 import { type Track, WATER_Y } from '../sim/track';
@@ -218,7 +218,7 @@ function lighthouse(phone: boolean, glow: THREE.Material): THREE.Object3D[] {
   return [body, foot, beams, flare];
 }
 
-/** The gate at the finish, the houses on stilts, the boat shed at the end of the road, and small boats that lie in the harbour. */
+/** The gate at the finish, the houses on stilts, and small boats that lie in the harbour. */
 function harbour(lamps: Light[], glow: THREE.Material): THREE.Mesh[] {
   const k = new Pieces();
   /** Adds something at a place, in a space where Z goes along the road and X to its left. */
@@ -261,20 +261,6 @@ function harbour(lamps: Light[], glow: THREE.Material): THREE.Mesh[] {
     });
     lampAt(p, h.deep + 1, h.high - 0.6, 2.4);
   });
-
-  const end = shedAt();
-  place(end, end.y, 0, (q) => {
-    const { half, high, thick } = SHED;
-    q.box([half * 2, high - 3.6, thick * 2], [0, (high - 3.6) / 2, 0], '#6d3324').box([half * 2 + 0.4, 3, thick * 2 + 0.4], [0, -1.4, 0], '#4a4d4b');
-    q.roof(thick * 2 + 2.4, 3.6, half * 2 + 2, [0, high - 3.6, 0], '#22292c', [0, PI / 2, 0]);
-    // Two big open doors with light behind them.
-    for (const x of [-half * 0.5, half * 0.5]) {
-      q.box([half * 0.66, 6.4, 0.3], [x, 3.2, -thick - 0.02], '#ffb648', 1.5).box([half * 0.66 + 0.9, 0.5, 0.5], [x, 6.6, -thick - 0.1], '#e6e4da');
-      for (const s of [-1, 1]) q.box([0.45, 6.6, 0.5], [x + s * (half * 0.33 + 0.2), 3.3, -thick - 0.1], '#e6e4da');
-      q.box([1.7, 1.1, 0.4], [x, 1, -thick - 0.25], '#27363b').rod(0.12, [x, 1.4, -thick - 0.3], [x, 5.4, -thick - 0.3], '#27363b', 0, 5);
-    }
-  });
-  for (const x of [-SHED.half * 0.5, SHED.half * 0.5]) lampAt(end, x, 4, 6);
 
   // Boats at their moorings, and a landing stage between them. Nobody drives out there.
   [[4966, 42, 0.3, '#b8402c'], [4984, 54, -0.4, '#dfe3de'], [5016, 46, 0.15, '#2f5d62'], [5082, 62, 0.7, '#c98f2e'], [5098, 42, -0.2, '#dfe3de']].forEach(([d, off, turn, colour], i) => {

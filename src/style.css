@@ -160,9 +160,9 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #watched { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); translate: -50%; display: grid; justify-items: center; padding: .16em 1.1em .24em; font-size: clamp(20px, 4.2vh, 36px); line-height: 1.1; white-space: nowrap; background: var(--glass); clip-path: polygon(.36em 0, 100% 0, calc(100% - .36em) 100%, 0 100%); }
 #watched:has(b:empty) { display: none; }
 #watched small { font-size: .56em; font-weight: 600; }
-/* At the cliff behind the finish line nothing of the race stands on the picture. */
-.plunging #hud > :not(#flash, .note), .plunging #pad { display: none !important; }
 :is(#rerun, #done, #rest)[hidden] { display: none !important; }
+/* While somebody drives off the cliff at the end of the road, nothing of the race stands on the picture. */
+.plunging #hud > :not(#flash, .note), .plunged #pad { display: none !important; }
 #rerun { position: absolute; left: 50%; bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(48px, 10.5vh, 92px) + 12px); translate: -50%; pointer-events: auto; }
 #rerun:not([hidden]) ~ #done { background: var(--glass); color: #fff; }
 #rerun:not([hidden]) ~ #done:hover { background: #fff; color: var(--dark); }

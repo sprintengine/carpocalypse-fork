@@ -97,6 +97,7 @@ export const dunesea: MapData = {
   main: { points: [], half: HALF },
   branches: [],
   river: [],
+  cliff: 90,
   startS: 62,
   land: (x, z) => stage.land(x, z) + fbm(x * 0.022 + 3, z * 0.022, 2) * 2.2,
   ground: () => [0, 0, 0],

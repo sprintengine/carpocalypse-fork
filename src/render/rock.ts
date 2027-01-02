@@ -215,7 +215,7 @@ const WET_GLSL = /* glsl */ `${BASALT_GLSL}
 vec3 wet(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   vec3 col = basalt(w, n, far, hgt, bend) * vec3(1.45, 1.62, 1.75) + vec3(0.03, 0.04, 0.045);
   // Weed grows where the waves reach.
-  return mix(col, vec3(0.10, 0.135, 0.075), smoothstep(4.2, 2.6, w.y + (fb(w.xz * 0.5) - 0.5) * 2.0) * 0.6);
+  return mix(col, vec3(0.10, 0.135, 0.075), smoothstep(4.2, 2.6, w.y + (fb(w.xz * 0.5) - 0.5) * 2.0) * 0.6 * smoothstep(-8.0, -1.0, w.y));
 }
 `;
 

@@ -30,7 +30,8 @@ describe.each(STAGES)('%s', (id) => {
     expect(track.routes.map((r) => r.name)).toEqual(['stage', 'finish']);
     expect(track.net!.finish).toBeGreaterThan(4000);
     expect(track.net!.finish).toBeLessThan(6500);
-    expect(track.heights.reduce((a, b) => Math.min(a, b))).toBeGreaterThan(WATER_Y + 1);
+    // Only the cliff behind the finish goes deeper.
+    expect(track.before(() => track.heights.reduce((a, b) => Math.min(a, b)))).toBeGreaterThan(WATER_Y + 1);
     for (const p of samples) {
       expect(Math.abs(p.x) + p.half + 40, `${p.d}`).toBeLessThan(track.world.halfX);
       expect(Math.abs(p.z) + p.half + 40, `${p.d}`).toBeLessThan(track.world.halfZ);
