@@ -16,6 +16,7 @@ import { Rides } from './fair';
 import { Feuds, type Fury } from './feuds';
 import type { Contest } from './contest';
 import { Ambush } from './ambush';
+import { Dock } from './cranes';
 import { Crew, CREW_PAINT, crewed } from './crew';
 import { CHARGED, Moves, type Move } from './moves';
 import { Drill } from './drill';
@@ -106,6 +107,10 @@ export type RaceEvent =
   | { type: 'bounty'; id: number; whom: number; dollars: number }
   /** A vent has thrown somebody into the air. */
   | { type: 'vent'; id: number; at: V3 }
+  /** A crane is about to set a container down at this place, or lifts one, or has set it down. */
+  | { type: 'crane'; what: 'warns' | 'lifts' | 'lands'; at: V3 }
+  /** A container has come down on somebody. */
+  | { type: 'boxed'; id: number; at: V3 }
   /** A wave on the road has reached somebody. */
   | { type: 'wave'; id: number; at: V3 }
   /** The clown has bitten somebody, a bumper has thrown them off, or they have driven into popcorn. */
@@ -355,6 +360,8 @@ export class Race {
   private readonly placed = new Set<number>();
   /** The train that crosses the roads. */
   readonly railway: Railway | null;
+  /** The containers that the cranes of an arena move. */
+  readonly dock: Dock | null;
   /** What lies on the road for anybody to pick up. There is nothing on an arena. */
   readonly pickups: Pickups | null;
   /** How many of the racers are people. They come first, and bots fill the rest. */
@@ -432,6 +439,7 @@ export class Race {
     addDeckColliders(RAPIER, this.world, track.decks, G_WORLD);
     addBlockColliders(RAPIER, this.world, track.map.arena?.blocks ?? [], G_WORLD);
     addCliffColliders(RAPIER, this.world, buildCliffs(track), G_WORLD);
+    this.dock = track.map.arena?.cranes ? new Dock(RAPIER, this, track.map.arena.cranes) : null;
     this.props.forEach((p, i) => {
       if (shapeOf(track, p.kind).solid !== 'breaks') return;
       const squares = new Set([-3, 3].flatMap((dx) => [-3, 3].map((dz) => squareOf(p.x + dx, p.z + dz))));
@@ -1193,6 +1201,7 @@ export class Race {
       r.ragdoll?.step(DT);
     }
     const spins = this.racers.map((r) => r.vehicle.body.angvel());
+    this.dock?.place();
     this.world.step();
     this.phantom?.place();
     for (const r of this.racers) if (!r.gone) {
@@ -1231,6 +1240,7 @@ export class Race {
     this.surf?.step(DT);
     this.fair?.step(DT);
     this.railway?.step(DT);
+    this.dock?.step();
     this.outs.step();
     this.rank();
     // What happens to a ghost happened long ago, so nobody sees or hears it.

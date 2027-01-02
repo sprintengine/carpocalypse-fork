@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import type { Cranes } from './cranes';
 
 /** What stands or lies at a place of an arena, for bots that look for a way. `flood` is a path that lava covers now and then. */
 export type Kind = 'open' | 'lava' | 'wall' | 'bridge' | 'cave' | 'flood' | 'gap' | 'ramp' | 'ice';
@@ -8,7 +9,7 @@ export interface Base { x: number; z: number; yaw: number; radius: number }
 
 /** A solid block with flat sides, such as a wall of a fort or the roof of a cave. Sizes are half sizes, in metres. */
 export interface Block { x: number; y: number; z: number; yaw: number; size: [x: number, y: number, z: number]; /** `cliff` is not drawn, because the land already looks too steep there. */
-  look: 'metal' | 'ramp' | 'roof' | 'cliff' | 'stone' | 'wreck'; tilt?: number }
+  look: 'metal' | 'ramp' | 'roof' | 'cliff' | 'stone' | 'wreck' | 'box' | 'shed'; tilt?: number }
 
 /** A hole in the ground that throws whoever is on it into the air whenever it blows. */
 export interface Vent { x: number; z: number; radius: number; /** How fast it throws a vehicle up, in m/s. */ up: number; /** When in its round it blows, in seconds. */ at: number }
@@ -29,7 +30,7 @@ export interface Arena {
   /** The two sides differ, so nothing is copied to the other side. No teams can play here. */
   lone?: true;
   /** A volcano when it is left out. */
-  look?: 'ice' | 'sand' | 'gulch' | 'yard';
+  look?: 'ice' | 'sand' | 'gulch' | 'harbour' | 'yard';
   bases: [Base, Base];
   kind: (x: number, z: number) => Kind;
   /** The ways across, for bots that pick one, each as the place in its middle. A jump has the place in front of its ramp on the side of the first team. */
@@ -43,6 +44,8 @@ export interface Arena {
   floods: [ax: number, az: number, bx: number, bz: number, half: number][];
   /** Places where the ice breaks. `late` is how many seconds after the round of `TIDE` they open. */
   holes?: { x: number; z: number; radius: number; late: number }[];
+  /** Cranes that move containers, and so close some ways and open others. */
+  cranes?: Cranes;
   /** How high the lava stands on a `flood` path while it is covered. */
   flood: number;
 }
